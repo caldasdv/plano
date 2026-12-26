@@ -30,11 +30,11 @@ Documento da arquitetura atual após o desacoplamento do núcleo Python em rela�
 +--------------------------------------------------------------+
 ```
 
-O núcleo Python é composto por `src/config/`, `src/database/`, `src/domain/`, `src/repositories/` e `src/services/`. Nenhum módulo dessas pastas faz `import streamlit` no topo. A única leitura dependente do Streamlit no núcleo é lazy: `src/config/settings.py::_load_streamlit_secrets()` tenta importar `streamlit` dentro de `try/except Exception` apenas quando `get_settings()` é chamado, caindo para variáveis de ambiente (`.env`) quando o Streamlit ou os Secrets não estão disponíveis.
+O núcleo Python é composto por `src/config/`, `src/database/`, `src/domain/`, `src/repositories/` e `src/services/`. Nenhum módulo dessas pastas faz `import streamlit` no topo. A única leitura dependente do Streamlit no núcleo é lazy: `src/config/settings.py::_load_streamlit_secrets()` tenta importar `streamlit` dentro de `try/except Exception` apenas quando `get_settings()` é chamado, caindo para variáveis de ambiente do processo quando o Streamlit ou os Secrets não estão disponíveis. `src/config/settings.py` não chama `load_dotenv`: ele lê apenas `os.getenv` do processo. O arquivo `.env` é carregado pela camada de apresentação em `src/ui/app_shell.py` e pelo script `scripts/seed_sample_account.py` antes de chamar o núcleo.
 
 Pontos do desacoplamento já implementados:
 
-- `src/config/settings.py`: sem `import streamlit` no topo; `_load_streamlit_secrets()` carrega Secrets sob demanda com fallback para `{}`. Precedência preservada: `mongodb.uri` → `MONGODB_URI` dos Secrets → `MONGODB_URI` do ambiente; banco: `mongodb.database` → `MONGODB_DATABASE` dos Secrets → `MONGODB_DATABASE` do ambiente → `plano_estudos`. Sem URI, lança `RuntimeError("MONGODB_URI não foi configurada nos Secrets ou no ambiente.")`.
+- `src/config/settings.py`: sem `import streamlit` no topo; `_load_streamlit_secrets()` carrega Secrets sob demanda com fallback para `{}`. Precedência preservada: `mongodb.uri` → `MONGODB_URI` dos Secrets → `MONGODB_URI` do ambiente; banco: `mongodb.database` → `MONGODB_DATABASE` dos Secrets → `MONGODB_DATABASE` do ambiente → `plano_estudos`. Sem URI, lança `RuntimeError("MONGODB_URI não foi configurada nos Secrets ou no ambiente.")`. O módulo lê somente variáveis de ambiente do processo (`os.getenv`) e não carrega `.env`; o carregamento do `.env` acontece em `src/ui/app_shell.py` e em `scripts/seed_sample_account.py`.
 - `src/database/connection.py`: sem `@st.cache_resource`; usa cache em processo com `threading.Lock()` e `get_database.clear()`. A função mantém `get_settings` e `MongoClient` importados no nível do módulo (contratos usados pelos testes com `monkeypatch`) e fecha o `MongoClient` em cache no `clear()` com `try/except Exception`.
 - `src/database/local_seed.py`: `seed_local_database(database)` extraído da conexão, idempotente (retorna se já há usuários) e responsável pelo mês de demonstração do modo local.
 - `src/services/container.py`: `ApplicationServices` agrega os services e `get_application_services()` compõe tudo sobre `get_database()`. Somente a conexão de banco fica em cache; os services são recriados a cada chamada para evitar instâncias antigas após hot reload/deploy.
@@ -47,7 +47,7 @@ src/app.py                      entrypoint legado mantido para deploys antigos (
 app_pages/                      páginas Streamlit: overview (Hoje), weekly (Semana),
                                 progress (Progresso), subjects (Disciplinas)
 src/config/
-  runtime.py                    is_local_mode() a partir de PLANO_LOCAL_MODE
+  runtime.py                    is_local_mode() (PLANO_LOCAL_MODE) e is_local_auth_enabled() (PLANO_LOCAL_AUTH)
   settings.py                   Settings e get_settings() com Secrets lazy + ambiente
 src/database/
   connection.py                 get_database() com cache thread-safe e clear()
@@ -93,7 +93,7 @@ docs/                           STATUS.md e ARQUITETURA.md
 
 - **Núcleo Python:** `src/config`, `src/database`, `src/domain`, `src/repositories`, `src/services`. Recebe dados primitivos/dicionários, valida através do domínio, coordena casos de uso e persiste via repositórios. Deve poder ser importado e testado sem Streamlit instalado; a checagem de CI garante `'streamlit' not in sys.modules` depois de importar `settings`, `connection`, `local_seed` e `container`.
 - **Apresentação Streamlit:** `app.py`, `src/app.py`, `app_pages/`, `src/ui/`. Cuida de layout, navegação, estado de sessão do Streamlit, diálogos, upload de feedback visual, autenticação OIDC do Streamlit e coleta de identidade (`get_current_identity`). Páginas não acessam coleções do MongoDB diretamente; chamam `ApplicationServices`.
-- **Configuração e segredos:** o núcleo lê ambiente via `os.getenv` e, quando rodando dentro do Streamlit, usa os Secrets via helper lazy. Em produção Streamlit Community Cloud, `requirements.txt` continua sendo a fonte de runtime; para desenvolvimento/empacotamento, `pyproject.toml` separa `dependencies` do núcleo, extra `streamlit` e extra `dev`.
+- **Configuração e segredos:** o núcleo lê apenas o ambiente do processo via `os.getenv` (não chama `load_dotenv`; o `.env` é carregado por `src/ui/app_shell.py` e `scripts/seed_sample_account.py`) e, quando rodando dentro do Streamlit, usa os Secrets via helper lazy. Em produção Streamlit Community Cloud, `requirements.txt` continua sendo a fonte de runtime; para desenvolvimento/empacotamento, `pyproject.toml` separa `dependencies` do núcleo, extra `streamlit` e extra `dev`.
 
 Direção permitida:
 
