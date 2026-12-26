@@ -57,7 +57,7 @@ def render_account_sidebar(services: ApplicationServices, user: dict) -> None:
     ):
         st.logout()
     if is_local_auth_enabled() and st.sidebar.button(
-        "Sair da demonstração",
+        "Sair da demonstração" if is_local_mode() else "Sair",
         icon=":material/logout:",
         width="stretch",
         key="local_demo_logout",

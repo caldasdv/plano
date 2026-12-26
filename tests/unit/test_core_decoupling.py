@@ -337,8 +337,14 @@ render_account_sidebar(
     ).run()
 
     assert not app.exception
-    assert app.button(key="local_demo_login").label == "Entrar na demonstração"
-    assert app.button(key="local_empty_login").label == "Começar com plano vazio"
+    assert app.button(key="local_demo_login").label == "Entrar na conta local"
+    assert not any(button.key == "local_empty_login" for button in app.button)
+    visible_text = [item.value for item in app.caption] + [item.value for item in app.markdown]
+    assert not any("dados de exemplo" in text for text in visible_text)
+    assert any(
+        caption.value == "Ambiente local conectado ao MongoDB sem Google OIDC."
+        for caption in app.caption
+    )
     assert not app.warning
     assert not any(button.key == "account_logout" for button in app.button)
 
@@ -352,13 +358,35 @@ render_account_sidebar(
         "name": "Estudante local",
         "email": "local@plano.test",
     }
-    assert app.button(key="local_demo_logout")
+    logout = app.button(key="local_demo_logout")
+    assert logout.label == "Sair"
     assert any(
         caption.value == "Ambiente local · MongoDB" for caption in app.sidebar.caption
     )
 
-    app.button(key="local_demo_logout").click().run()
+    logout.click().run()
 
     assert not app.exception
     assert "plan_local_authenticated" not in app.session_state
     assert app.button(key="local_demo_login")
+
+
+def test_real_mongodb_local_auth_uses_real_path_without_local_seed(monkeypatch):
+    fake_client = setup_real_connection(monkeypatch)
+    monkeypatch.setenv("PLANO_LOCAL_MODE", "false")
+    monkeypatch.setenv("PLANO_LOCAL_AUTH", "true")
+
+    def forbidden_seed(*args, **kwargs):
+        raise AssertionError("O login local no MongoDB real não deve chamar seed_local_database.")
+
+    monkeypatch.setattr(connection, "seed_local_database", forbidden_seed)
+    try:
+        database = connection.get_database()
+
+        assert len(fake_client.instances) == 1
+        client = fake_client.instances[0]
+        assert client.uri == "mongodb://fake-host:27017"
+        assert client.database_name == "plano_test"
+        assert database is client.database
+    finally:
+        connection.get_database.clear()

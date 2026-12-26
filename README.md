@@ -143,7 +143,15 @@ PLANO_LOCAL_AUTH=true \
 .venv/bin/python -m streamlit run app.py
 ```
 
-O `docker-compose.yml` expõe o MongoDB apenas em `127.0.0.1:27017` e mantém os dados no volume `plano_mongo_data`. Com `PLANO_LOCAL_AUTH=true`, a entrada local funciona sem Google OIDC e sem a demonstração em memória; os dados ficam no MongoDB configurado. Sem `PLANO_LOCAL_MODE` nem `PLANO_LOCAL_AUTH`, o Google OIDC continua obrigatório.
+O `docker-compose.yml` expõe o MongoDB apenas em `127.0.0.1:27017` e mantém os dados no volume `plano_mongo_data`. Com `PLANO_LOCAL_AUTH=true`, o login local é persistente no MongoDB configurado, funciona sem Google OIDC e não faz auto-seed de dados de exemplo; a entrada usa a conta local `local@plano.test`. Sem `PLANO_LOCAL_MODE` nem `PLANO_LOCAL_AUTH`, o Google OIDC continua obrigatório.
+
+Para popular dados de exemplo no MongoDB real depois de entrar uma vez com a conta local:
+
+```bash
+python scripts/seed_sample_account.py --email local@plano.test --apply
+```
+
+> O `docker-compose.yml` sobe MongoDB sem autenticação e vinculado apenas a `127.0.0.1`; use exclusivamente em desenvolvimento local.
 
 ## Arquitetura
 
@@ -211,8 +219,6 @@ Estado verificado na base `origin/main` = `80083fe` (detalhes e commits exatos e
 main                  produção e fonte de verdade
 dev                   branch legada de integração; está 17 commits atrás de main e sem commits exclusivos
 local-demo            clone executável sem infraestrutura externa; falta sincronizar com main
-feature/*             funcionalidades em revisão
-claude/project-thread-*  histórico de desenvolvimento já integrado ou duplicado (ver docs/STATUS.md)
 ```
 
 Fluxo recomendado para novas mudanças:
@@ -225,7 +231,7 @@ git switch -c feature/nome-da-mudanca
 git push -u origin feature/nome-da-mudanca
 ```
 
-`main` só recebe alterações após revisão e autorização de merge. Antes de reutilizar `dev`, sincronize-a com `main`; depois de cada merge na `main`, a `local-demo` é atualizada por um PR `main → local-demo`. A limpeza das branches remotas antigas está recomendada em `docs/STATUS.md` e depende de aprovação do dono.
+`main` só recebe alterações após revisão e autorização de merge. Antes de reutilizar `dev`, sincronize-a com `main`; depois de cada merge na `main`, a `local-demo` é atualizada por um PR `main → local-demo`. As branches antigas já integradas à `main` foram removidas do remoto; restam apenas `main`, `dev` e `local-demo`.
 
 ## Segurança
 

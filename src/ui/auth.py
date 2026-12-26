@@ -79,28 +79,34 @@ def require_login() -> None:
                 st.caption(
                     "Escolha entrar com dados de exemplo ou começar com um plano vazio. Nenhuma conta é necessária."
                 )
+                if st.button(
+                    "Entrar na demonstração",
+                    type="primary",
+                    width="stretch",
+                    key="local_demo_login",
+                ):
+                    st.session_state["plan_local_profile"] = "demo"
+                    st.session_state["plan_local_authenticated"] = True
+                    st.rerun()
+                if st.button(
+                    "Começar com plano vazio",
+                    width="stretch",
+                    key="local_empty_login",
+                ):
+                    st.session_state["plan_local_profile"] = "empty"
+                    st.session_state["plan_local_authenticated"] = True
+                    st.rerun()
             else:
-                st.caption(
-                    "Escolha entrar com dados de exemplo ou começar com um plano vazio. "
-                    "O login local não exige Google e usa o MongoDB configurado."
-                )
-            if st.button(
-                "Entrar na demonstração",
-                type="primary",
-                width="stretch",
-                key="local_demo_login",
-            ):
-                st.session_state["plan_local_profile"] = "demo"
-                st.session_state["plan_local_authenticated"] = True
-                st.rerun()
-            if st.button(
-                "Começar com plano vazio",
-                width="stretch",
-                key="local_empty_login",
-            ):
-                st.session_state["plan_local_profile"] = "empty"
-                st.session_state["plan_local_authenticated"] = True
-                st.rerun()
+                st.caption("Ambiente local conectado ao MongoDB sem Google OIDC.")
+                if st.button(
+                    "Entrar na conta local",
+                    type="primary",
+                    width="stretch",
+                    key="local_demo_login",
+                ):
+                    st.session_state["plan_local_profile"] = "demo"
+                    st.session_state["plan_local_authenticated"] = True
+                    st.rerun()
         st.stop()
     if not auth_configured:
         st.warning("O login ainda não está configurado neste ambiente.")
