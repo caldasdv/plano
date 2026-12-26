@@ -153,19 +153,75 @@ python scripts/seed_sample_account.py --email local@plano.test --apply
 
 > O `docker-compose.yml` sobe MongoDB sem autenticação e vinculado apenas a `127.0.0.1`; use exclusivamente em desenvolvimento local.
 
+## API HTTP (FastAPI)
+
+O núcleo também é exposto por uma API REST versionada em `src/api/`, sobre FastAPI e Pydantic v2, sem importar Streamlit.
+
+### Instalação e execução
+
+```bash
+uv venv .venv
+uv pip install --python .venv/bin/python -e ".[api,dev]"
+# ou, com a interface Streamlit incluída:
+uv pip install --python .venv/bin/python -e ".[api,streamlit,dev]"
+
+# modo local em memória (mongomock)
+PLANO_LOCAL_MODE=true .venv/bin/python -m uvicorn src.api.app:app --reload
+```
+
+Também funciona com `python -m pip install -e ".[api,dev]"`. Com o servidor em execução, a documentação interativa (Swagger) fica em `http://127.0.0.1:8000/docs` e o schema OpenAPI em `http://127.0.0.1:8000/openapi.json`.
+
+Para usar MongoDB real com autenticação local:
+
+```bash
+MONGODB_URI=mongodb://127.0.0.1:27017 \
+MONGODB_DATABASE=plano_estudos_local \
+PLANO_LOCAL_MODE=false \
+PLANO_LOCAL_AUTH=true \
+.venv/bin/python -m uvicorn src.api.app:app --host 127.0.0.1 --port 8000
+```
+
+### Autenticação
+
+- **Google OIDC:** envie `Authorization: Bearer <id_token>`. A API valida o token com `GOOGLE_CLIENT_ID` como audiência; sem `GOOGLE_CLIENT_ID` configurado responde `503`, e token inválido ou expirado responde `401`.
+- **Modo local:** com `PLANO_LOCAL_MODE=true` ou `PLANO_LOCAL_AUTH=true`, envie `X-Local-Profile: demo` (dados de exemplo) ou `X-Local-Profile: empty` (conta vazia). Sem o header, assume `demo`.
+- Sem credenciais e com autenticação local desligada, a API responde `401`.
+- `CORS_ORIGINS` define as origens permitidas separadas por vírgula (padrão: `localhost` e `127.0.0.1` nas portas `5173` e `3000`).
+
+### Endpoints
+
+| Grupo | Rotas |
+|---|---|
+| Saúde | `GET /health`, `GET /health/ready` |
+| Conta e onboarding | `GET /api/v1/me`, `PATCH /api/v1/me/weekly-goal`, `PATCH /api/v1/me/dark-mode`, `GET /api/v1/me/onboarding`, `POST /api/v1/me/onboarding/complete` |
+| Períodos | `GET/POST /api/v1/academic-periods`, `POST /api/v1/academic-periods/{period_id}/activate`, `POST /api/v1/academic-periods/{period_id}/archive` |
+| Disciplinas | `GET/POST /api/v1/subjects` (`?scope=current\|all\|legacy`), `PUT /api/v1/subjects/{subject_id}`, `POST /api/v1/subjects/{subject_id}/assign-period` |
+| Grade de aulas | `GET/POST /api/v1/class-meetings`, `PUT/DELETE /api/v1/class-meetings/{meeting_id}` |
+| Conteúdos | `GET/POST /api/v1/subjects/{subject_id}/topics` |
+| Sessões | `GET/POST /api/v1/sessions`, `PUT/DELETE /api/v1/sessions/{session_id}`, `POST /api/v1/sessions/{session_id}/complete`, `POST /api/v1/sessions/{session_id}/reopen` |
+| Avaliações | `GET/POST /api/v1/evaluations` (`?subject_id=...` opcional no GET) |
+| Relatórios | `GET /api/v1/reports/week`, `GET /api/v1/reports/subjects`, `GET /api/v1/reports/evaluations`, `GET /api/v1/reports/adaptive-goal-plan` |
+
+As respostas de tópicos incluem o progresso calculado (`planned_minutes`, `completed_minutes`, `session_count`, `progress`) e as sessões trazem `effective_status`, `subject_name` e `subject_color`. Erros seguem `{"detail": "..."}`: `400` para regra de negócio, `404` para entidade não encontrada, `409` para duplicidade/conflito, `422` para IDs ou payloads inválidos e `503` para banco indisponível ou Google OAuth não configurado.
+
 ## Arquitetura
 
 ```text
-Streamlit UI / Pages → Application Services → Domain + Repository contracts → MongoDB repositories → Atlas ou mongomock local
+Streamlit UI / Pages ─┐
+                      ├→ Application Services → Domain + Repository contracts → MongoDB repositories → Atlas ou mongomock local
+FastAPI (src/api/) ───┘
 ```
 
 O projeto é um monólito modular. As páginas não acessam o banco diretamente; regras ficam fora do Streamlit e podem ser testadas sem iniciar a aplicação.
+
+A API HTTP em `src/api/` (`create_app` em `src/api/app.py`) expõe os mesmos casos de uso via `ApplicationServices`, com rotas sincronas (`def`) para rodar no threadpool do servidor, validação de ID token do Google (`GOOGLE_CLIENT_ID`) ou perfil local (`X-Local-Profile`), CORS por `CORS_ORIGINS` e fechamento do cache de conexão no shutdown via `get_database.clear()`.
 
 O núcleo Python (`src/config`, `src/database`, `src/domain`, `src/repositories` e `src/services`) não importa Streamlit no topo: a leitura de Secrets é lazy em `src/config/settings.py`, a conexão usa cache thread-safe com `get_database.clear()` em `src/database/connection.py` e o seed local vive em `src/database/local_seed.py`. A camada de apresentação (`app.py`, `app_pages/` e `src/ui/`) continua responsável por telas, navegação e autenticação OIDC. Detalhes em [docs/ARQUITETURA.md](docs/ARQUITETURA.md).
 
 | Camada | Responsabilidade |
 |---|---|
 | `app_pages/` e `src/ui/` | telas, navegação, componentes e feedback |
+| `src/api/` | rotas HTTP REST, autenticação Bearer/local, schemas Pydantic e mapeamento de erros |
 | `src/services/` | casos de uso e coordenação |
 | `src/domain/` | validações, estados e regras puras |
 | `src/repositories/` | contratos e adapters de persistência |
@@ -179,6 +235,7 @@ app.py                     entrypoint principal do Streamlit
 src/app.py                 entrypoint legado mantido para deploys antigos (ver docs/STATUS.md)
 app_pages/                 as quatro telas: overview (Hoje), weekly, progress, subjects
 src/config/                settings (Secrets lazy + ambiente) e runtime (modo local)
+src/api/                   app FastAPI, autenticação, schemas, serialização e routers REST
 src/database/              conexão, índices, local_seed e sample_seed
 src/ui/                    shell, navegação, barra lateral, autenticação OIDC, estilos e feedback
 src/ui/components/         componentes visuais (agenda, balões, diálogo de sessão, gráficos)
@@ -200,16 +257,16 @@ assets/                    identidade visual
 
 ## Testar
 
-Instale as dependências de desenvolvimento com `python -m pip install -e ".[streamlit,dev]"` (ou `uv pip install --python .venv/bin/python -e ".[streamlit,dev]"`). Os mesmos comandos rodam no CI (`.github/workflows/ci.yml`) com Python 3.12:
+Instale as dependências de desenvolvimento com `python -m pip install -e ".[api,streamlit,dev]"` (ou `uv pip install --python .venv/bin/python -e ".[api,streamlit,dev]"`; sem a UI, use `".[api,dev]"`). Os mesmos comandos rodam no CI (`.github/workflows/ci.yml`) com Python 3.12:
 
 ```bash
 ruff check .
 python -m compileall -q app.py app_pages src scripts tests
-python -c "import sys, src.config.settings, src.database.connection, src.database.local_seed, src.services.container; assert 'streamlit' not in sys.modules"
+python -c "import sys, src.config.settings, src.database.connection, src.database.local_seed, src.services.container, src.api.app; assert 'streamlit' not in sys.modules"
 python -m pytest -q
 ```
 
-Os testes não exigem Google, Secrets ou Atlas. Os testes de interface usam `streamlit.testing.v1.AppTest` no modo local e cobrem a navegação, os pop-ups, o assistente e as boas-vindas. `tests/unit/test_core_decoupling.py` cobre o isolamento do núcleo sem Streamlit, a leitura de settings e o cache/clear do banco local.
+Os testes não exigem Google, Secrets ou Atlas. Os testes de interface usam `streamlit.testing.v1.AppTest` no modo local e cobrem a navegação, os pop-ups, o assistente e as boas-vindas. `tests/unit/test_core_decoupling.py` cobre o isolamento do núcleo sem Streamlit, a leitura de settings e o cache/clear do banco local. `tests/unit/test_api.py` cobre a API FastAPI com `TestClient` e `mongomock`, incluindo autenticação local/Google, todos os fluxos REST e o isolamento de `src.api.app` sem carregar Streamlit.
 
 ## Branches
 
