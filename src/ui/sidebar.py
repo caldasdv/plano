@@ -6,7 +6,7 @@ from html import escape
 
 import streamlit as st
 
-from src.config.runtime import is_local_mode
+from src.config.runtime import is_local_auth_enabled, is_local_mode
 from src.services.container import ApplicationServices
 from src.ui.components.session_dialog import render_session_dialog
 from src.ui.feedback import show_action_error
@@ -38,6 +38,8 @@ def render_account_sidebar(services: ApplicationServices, user: dict) -> None:
     )
     if is_local_mode():
         st.sidebar.caption("Ambiente local · dados temporários")
+    elif is_local_auth_enabled():
+        st.sidebar.caption("Ambiente local · MongoDB")
     # Ações da conta no mesmo estilo da navegação: ícone e texto, sem caixa.
     render_help_button()
     dark_mode = bool(user.get("dark_mode", False))
@@ -50,11 +52,11 @@ def render_account_sidebar(services: ApplicationServices, user: dict) -> None:
         on_click=_toggle_theme,
         args=(services, user),
     )
-    if not is_local_mode() and st.sidebar.button(
+    if not is_local_auth_enabled() and st.sidebar.button(
         "Sair", icon=":material/logout:", width="stretch", key="account_logout"
     ):
         st.logout()
-    if is_local_mode() and st.sidebar.button(
+    if is_local_auth_enabled() and st.sidebar.button(
         "Sair da demonstração",
         icon=":material/logout:",
         width="stretch",

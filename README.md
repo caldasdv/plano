@@ -130,6 +130,21 @@ Ative somente com `PLANO_LOCAL_MODE=true`:
 - dados descartados ao encerrar o processo;
 - mesmos services e repositories do ambiente real.
 
+### Local com MongoDB real via Docker
+
+Para rodar sem Google OIDC e com persistência em um MongoDB 7 local, suba o container e inicie o app com login local:
+
+```bash
+docker compose up -d
+MONGODB_URI=mongodb://127.0.0.1:27017 \
+MONGODB_DATABASE=plano_estudos_local \
+PLANO_LOCAL_MODE=false \
+PLANO_LOCAL_AUTH=true \
+.venv/bin/python -m streamlit run app.py
+```
+
+O `docker-compose.yml` expõe o MongoDB apenas em `127.0.0.1:27017` e mantém os dados no volume `plano_mongo_data`. Com `PLANO_LOCAL_AUTH=true`, a entrada local funciona sem Google OIDC e sem a demonstração em memória; os dados ficam no MongoDB configurado. Sem `PLANO_LOCAL_MODE` nem `PLANO_LOCAL_AUTH`, o Google OIDC continua obrigatório.
+
 ## Arquitetura
 
 ```text
