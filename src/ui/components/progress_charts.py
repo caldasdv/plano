@@ -7,7 +7,6 @@ from typing import Any
 
 import plotly.graph_objects as go
 
-
 LIGHT_COLORS = {
     "text": "#262b40",
     "muted": "#5379ae",
@@ -54,8 +53,8 @@ def subject_progress_figure(
     )
     figure.update_layout(
         barmode="group",
-        bargap=.34,
-        bargroupgap=.16,
+        bargap=0.34,
+        bargroupgap=0.16,
         height=max(260, 70 * len(summary)),
         margin={"l": 8, "r": 8, "t": 12, "b": 12},
         legend={"orientation": "h", "y": 1.08, "x": 0, "font": {"size": 11}},
@@ -63,9 +62,22 @@ def subject_progress_figure(
         yaxis_title="Minutos",
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="rgba(0,0,0,0)",
-        font={"color": colors["muted"], "family": "Inter, ui-sans-serif, system-ui, sans-serif", "size": 11},
-        hoverlabel={"bgcolor": colors["surface"], "bordercolor": colors["muted"], "font": {"color": colors["text"]}},
-        xaxis={"showgrid": True, "gridcolor": colors["grid"], "zeroline": False, "tickfont": {"color": colors["muted"]}},
+        font={
+            "color": colors["muted"],
+            "family": "Inter, ui-sans-serif, system-ui, sans-serif",
+            "size": 11,
+        },
+        hoverlabel={
+            "bgcolor": colors["surface"],
+            "bordercolor": colors["muted"],
+            "font": {"color": colors["text"]},
+        },
+        xaxis={
+            "showgrid": True,
+            "gridcolor": colors["grid"],
+            "zeroline": False,
+            "tickfont": {"color": colors["muted"]},
+        },
         yaxis={"showgrid": False, "tickfont": {"color": colors["text"], "size": 11}},
     )
     return figure
@@ -84,7 +96,11 @@ def weekly_progress_figure(
                 y=[row["planejados"] for row in summary],
                 mode="lines+markers",
                 line={"color": colors["soft"], "width": 3, "shape": "spline"},
-                marker={"color": colors["surface"], "line": {"color": colors["soft"], "width": 2}, "size": 7},
+                marker={
+                    "color": colors["surface"],
+                    "line": {"color": colors["soft"], "width": 2},
+                    "size": 7,
+                },
                 hovertemplate="%{x}<br>Planejados: %{y} min<extra></extra>",
             ),
             go.Scatter(
@@ -93,7 +109,11 @@ def weekly_progress_figure(
                 y=[row["concluídos"] for row in summary],
                 mode="lines+markers",
                 line={"color": colors["accent"], "width": 4, "shape": "spline"},
-                marker={"color": colors["accent"], "line": {"color": colors["surface"], "width": 2}, "size": 8},
+                marker={
+                    "color": colors["accent"],
+                    "line": {"color": colors["surface"], "width": 2},
+                    "size": 8,
+                },
                 fill="tozeroy",
                 fillcolor="rgba(4, 116, 196, .10)",
                 hovertemplate="%{x}<br>Concluídos: %{y} min<extra></extra>",
@@ -108,10 +128,23 @@ def weekly_progress_figure(
         xaxis_title=None,
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="rgba(0,0,0,0)",
-        font={"color": colors["muted"], "family": "Inter, ui-sans-serif, system-ui, sans-serif", "size": 11},
-        hoverlabel={"bgcolor": colors["surface"], "bordercolor": colors["muted"], "font": {"color": colors["text"]}},
+        font={
+            "color": colors["muted"],
+            "family": "Inter, ui-sans-serif, system-ui, sans-serif",
+            "size": 11,
+        },
+        hoverlabel={
+            "bgcolor": colors["surface"],
+            "bordercolor": colors["muted"],
+            "font": {"color": colors["text"]},
+        },
         xaxis={"showgrid": False, "zeroline": False, "tickfont": {"color": colors["muted"]}},
-        yaxis={"showgrid": True, "gridcolor": colors["grid"], "zeroline": False, "tickfont": {"color": colors["muted"]}},
+        yaxis={
+            "showgrid": True,
+            "gridcolor": colors["grid"],
+            "zeroline": False,
+            "tickfont": {"color": colors["muted"]},
+        },
     )
     return figure
 
@@ -153,7 +186,17 @@ def evaluation_progress_figure(
         colorway=[colors["accent"], "#b06d35", "#7158a6", "#31858a", "#4b83a6", colors["soft"]],
         hoverlabel={"bgcolor": colors["surface"], "font": {"color": colors["text"]}},
         legend={"orientation": "h", "y": -0.25, "x": 0},
-        xaxis={"title": "Data da avaliação", "type": "date", "tickformat": "%d/%m", "showgrid": False},
-        yaxis={"title": "Nota proporcional", "range": [0, 10.5], "gridcolor": colors["grid"], "zeroline": False},
+        xaxis={
+            "title": "Data da avaliação",
+            "type": "date",
+            "tickformat": "%d/%m",
+            "showgrid": False,
+        },
+        yaxis={
+            "title": "Nota proporcional",
+            "range": [0, 10.5],
+            "gridcolor": colors["grid"],
+            "zeroline": False,
+        },
     )
     return figure

@@ -6,7 +6,6 @@ from streamlit.testing.v1 import AppTest
 from src.database import connection
 from src.ui import auth
 
-
 APP_PATH = Path(__file__).resolve().parents[2] / "app.py"
 
 
@@ -118,7 +117,13 @@ def test_empty_login_keeps_sample_data_in_a_separate_account(monkeypatch):
         database = connection.get_database()
         empty_user = database.users.find_one({"identity.subject": "local-empty-user"})
         demo_user = database.users.find_one({"identity.subject": "local-demo-user"})
-        for collection in ("academic_periods", "subjects", "topics", "study_sessions", "evaluations"):
+        for collection in (
+            "academic_periods",
+            "subjects",
+            "topics",
+            "study_sessions",
+            "evaluations",
+        ):
             assert database[collection].count_documents({"user_id": empty_user["_id"]}) == 0
         assert database.subjects.count_documents({"user_id": demo_user["_id"]}) == 6
 

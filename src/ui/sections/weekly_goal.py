@@ -78,7 +78,9 @@ def render_weekly_goal_section(
         topics_by_subject = {}
 
     st.subheader("Plano de foco")
-    st.caption("Uma sugestão de como distribuir a meta, com base em notas, dificuldade e pendências.")
+    st.caption(
+        "Uma sugestão de como distribuir a meta, com base em notas, dificuldade e pendências."
+    )
     strategy = st.selectbox(
         "O que deve pesar mais?",
         ["Equilibrada", "Priorizar notas", "Priorizar dificuldade", "Priorizar pendências"],

@@ -15,6 +15,4 @@ def test_period_name_normalization_collapses_spaces_and_case() -> None:
 
 def test_period_rejects_inverted_date_range() -> None:
     with pytest.raises(AcademicPeriodValidationError, match="data final"):
-        validate_academic_period(
-            "2026.2", date(2026, 12, 31), date(2026, 7, 1)
-        )
+        validate_academic_period("2026.2", date(2026, 12, 31), date(2026, 7, 1))

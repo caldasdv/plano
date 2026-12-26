@@ -16,8 +16,7 @@ class FakeClassMeetingRepository:
         return [
             meeting.copy()
             for meeting in self.meetings
-            if meeting["user_id"] == user_id
-            and meeting["academic_period_id"] == academic_period_id
+            if meeting["user_id"] == user_id and meeting["academic_period_id"] == academic_period_id
         ]
 
     def list_by_weekday(self, user_id, academic_period_id, weekday):

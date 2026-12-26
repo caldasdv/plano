@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import unicodedata
 
-
 TOPIC_STATUSES = ("NOT_STARTED", "IN_PROGRESS", "REVIEWED", "MASTERED")
 TOPIC_DIFFICULTIES = ("LOW", "MEDIUM", "HIGH")
 

@@ -8,7 +8,6 @@ from src.services.report_service import (
     build_week_summary,
 )
 
-
 SUBJECTS = [{"_id": "ihc", "name": "IHC"}, {"_id": "bd", "name": "Banco de Dados"}]
 
 
@@ -57,7 +56,13 @@ def test_subject_summary_separates_planned_and_completed_minutes():
 
     assert result == [
         {"disciplina": "IHC", "planejados": 90, "concluídos": 60, "pendentes": 1, "atrasadas": 0},
-        {"disciplina": "Banco de Dados", "planejados": 45, "concluídos": 0, "pendentes": 1, "atrasadas": 0},
+        {
+            "disciplina": "Banco de Dados",
+            "planejados": 45,
+            "concluídos": 0,
+            "pendentes": 1,
+            "atrasadas": 0,
+        },
     ]
 
 
@@ -81,7 +86,9 @@ def test_subject_summary_can_be_limited_to_the_selected_week():
         {"study_date": "2026-09-01", "duration": 45, "status": "Pendente", "subject_id": "ihc"},
     ]
 
-    selected_week = [session for session in sessions if "2026-08-24" <= session["study_date"] <= "2026-08-30"]
+    selected_week = [
+        session for session in sessions if "2026-08-24" <= session["study_date"] <= "2026-08-30"
+    ]
 
     result = build_subject_summary(selected_week, SUBJECTS, today=date(2026, 8, 30))
 
@@ -92,8 +99,18 @@ def test_subject_summary_can_be_limited_to_the_selected_week():
 def test_topic_summary_calculates_completed_minutes():
     result = build_topic_summary(
         [
-            {"topic_id": "topic-1", "duration": 60, "status": "Concluída", "study_date": "2026-09-15"},
-            {"topic_id": "topic-1", "duration": 30, "status": "Pendente", "study_date": "2026-09-16"},
+            {
+                "topic_id": "topic-1",
+                "duration": 60,
+                "status": "Concluída",
+                "study_date": "2026-09-15",
+            },
+            {
+                "topic_id": "topic-1",
+                "duration": 30,
+                "status": "Pendente",
+                "study_date": "2026-09-16",
+            },
         ],
         [{"_id": "topic-1", "title": "Funções"}, {"_id": "topic-2", "title": "Listas"}],
         today=date(2026, 9, 15),

@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import date, time
 from typing import Any
-from collections.abc import Callable
 
 import streamlit as st
 
@@ -12,7 +12,6 @@ from src.services.container import ApplicationServices
 from src.ui.dialog_state import SESSION_DIALOG, active_dialog, close_dialog, open_dialog
 from src.ui.feedback import set_success_flash, show_action_error
 from src.ui.navigation import SUBJECTS, WEEK
-
 
 DURATIONS = [25, 45, 60, 90, 120]
 PRIORITIES = ["Baixa", "Média", "Alta"]
@@ -193,9 +192,7 @@ def _new_session_dialog(
     services: ApplicationServices, user: dict, subject_id: Any | None = None
 ) -> None:
     st.caption("Defina uma sessão pequena e objetiva para facilitar o início do estudo.")
-    _session_form(
-        services, user, session=None, key="new_session", preset_subject_id=subject_id
-    )
+    _session_form(services, user, session=None, key="new_session", preset_subject_id=subject_id)
 
 
 @st.dialog("Editar sessão", width="medium", on_dismiss=close_session_dialog)

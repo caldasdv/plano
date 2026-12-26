@@ -32,9 +32,14 @@ def test_create_evaluation_validates_ownership_and_persists_data():
     service = EvaluationService(repository, SubjectRepository(), PeriodRepository())
 
     result = service.create(
-        user_id="user-id", academic_period_id="period-id", subject_id="subject-id",
-        title="  Prova de SQL  ", evaluation_type="Prova", evaluation_date=date(2026, 9, 16),
-        score=8.5, max_score=10,
+        user_id="user-id",
+        academic_period_id="period-id",
+        subject_id="subject-id",
+        title="  Prova de SQL  ",
+        evaluation_type="Prova",
+        evaluation_date=date(2026, 9, 16),
+        score=8.5,
+        max_score=10,
     )
 
     assert result == "evaluation-id"
@@ -46,8 +51,13 @@ def test_create_evaluation_rejects_foreign_subject():
     service = EvaluationService(repository, SubjectRepository(), PeriodRepository())
     with pytest.raises(ValueError, match="disciplina válida"):
         service.create(
-            user_id="user-id", academic_period_id="period-id", subject_id="other",
-            title="Exercício", evaluation_type="Exercício", evaluation_date=date.today(),
-            score=7, max_score=10,
+            user_id="user-id",
+            academic_period_id="period-id",
+            subject_id="other",
+            title="Exercício",
+            evaluation_type="Exercício",
+            evaluation_date=date.today(),
+            score=7,
+            max_score=10,
         )
     assert repository.created == []

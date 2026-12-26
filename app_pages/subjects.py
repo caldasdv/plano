@@ -2,13 +2,13 @@
 
 import streamlit as st
 
-from src.ui.context import load_current_period_subjects, load_legacy_subjects, load_page_context
 from src.ui.components.page_header import render_page_header
+from src.ui.context import load_current_period_subjects, load_legacy_subjects, load_page_context
 from src.ui.feedback import set_success_flash, show_action_error
 from src.ui.forms import new_subject_form
+from src.ui.onboarding import render_subjects_next_step
 from src.ui.sections.periods import render_period_bar
 from src.ui.sections.subject_cards import render_subject_cards, render_subject_dialog
-from src.ui.onboarding import render_subjects_next_step
 from src.ui.sidebar import render_account_sidebar
 
 
@@ -53,7 +53,7 @@ if action_column.button(
 ):
     new_subject_dialog()
 if not subjects:
-    st.info("Nenhuma disciplina no período atual. Use \"Adicionar disciplina\" para começar.")
+    st.info('Nenhuma disciplina no período atual. Use "Adicionar disciplina" para começar.')
 else:
     render_subject_cards(services, user, subjects)
     render_subject_dialog(services, user, subjects)
@@ -93,9 +93,7 @@ if legacy_subjects:
                     "Confirmo que esta disciplina pertence ao período escolhido.",
                     key=f"confirm_legacy_subject_{subject['_id']}",
                 )
-                assign_submitted = st.form_submit_button(
-                    "Associar ao período", type="primary"
-                )
+                assign_submitted = st.form_submit_button("Associar ao período", type="primary")
             if assign_submitted:
                 if not confirmed:
                     st.error("Confirme o período escolhido antes de associar.")

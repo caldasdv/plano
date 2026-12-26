@@ -60,9 +60,7 @@ class ClassMeetingService:
             user_id, subject_id, academic_period_id
         ):
             raise ValueError("Selecione uma disciplina válida do período atual.")
-        existing = self.repository.list_by_weekday(
-            user_id, academic_period_id, weekday
-        )
+        existing = self.repository.list_by_weekday(user_id, academic_period_id, weekday)
         if class_meetings_conflict(start_time, end_time, existing):
             raise ValueError("Esse horário conflita com outra aula da sua grade.")
         return self.repository.create(
@@ -77,9 +75,7 @@ class ClassMeetingService:
             }
         )
 
-    def delete(
-        self, user_id: Any, academic_period_id: Any, meeting_id: Any
-    ) -> None:
+    def delete(self, user_id: Any, academic_period_id: Any, meeting_id: Any) -> None:
         self.repository.delete(user_id, academic_period_id, meeting_id)
 
     def update(
@@ -105,9 +101,7 @@ class ClassMeetingService:
             raise ValueError("Selecione uma disciplina válida do período atual.")
         existing = [
             meeting
-            for meeting in self.repository.list_by_weekday(
-                user_id, academic_period_id, weekday
-            )
+            for meeting in self.repository.list_by_weekday(user_id, academic_period_id, weekday)
             if meeting.get("_id") != meeting_id
         ]
         if class_meetings_conflict(start_time, end_time, existing):

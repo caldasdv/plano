@@ -5,15 +5,14 @@ from datetime import date, timedelta
 import streamlit as st
 
 from src.services.report_service import build_subject_summary, build_week_summary
-from src.ui.components.page_header import render_page_header
 from src.ui.components.chart_summaries import describe_subject_load, describe_week_rhythm
+from src.ui.components.page_header import render_page_header
 from src.ui.components.progress_charts import subject_progress_figure, weekly_progress_figure
 from src.ui.components.progress_summary import render_subject_progress_summary
 from src.ui.context import load_current_period_subjects, load_page_context, load_page_sessions
 from src.ui.sections.grades import render_grades_section
 from src.ui.sections.weekly_goal import render_weekly_goal_section
 from src.ui.sidebar import render_account_sidebar
-
 
 services, user, subjects = load_page_context()
 render_account_sidebar(services, user)
@@ -65,11 +64,13 @@ st.caption(
     f"· {selected_subject_name}."
 )
 filtered_week_sessions = [
-    session for session in progress_sessions
+    session
+    for session in progress_sessions
     if selected_subject_id is None or session["subject_id"] == selected_subject_id
 ]
 filtered_subjects = [
-    subject for subject in subjects
+    subject
+    for subject in subjects
     if selected_subject_id is None or subject["_id"] == selected_subject_id
 ]
 week_summary = build_week_summary(filtered_week_sessions, week_start)
@@ -108,9 +109,7 @@ else:
             st.subheader("Ritmo ao longo da semana")
             st.caption(describe_week_rhythm(week_summary))
             st.plotly_chart(
-                weekly_progress_figure(
-                    week_summary, dark_mode=bool(user.get("dark_mode", False))
-                ),
+                weekly_progress_figure(week_summary, dark_mode=bool(user.get("dark_mode", False))),
                 width="stretch",
                 config={"displayModeBar": False},
             )

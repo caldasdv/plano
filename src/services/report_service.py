@@ -2,14 +2,17 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from datetime import date, timedelta
-from typing import Any, Iterable
+from typing import Any
 
 from src.domain.session_rules import effective_status
 
 
 def build_subject_summary(
-    sessions: Iterable[dict[str, Any]], subjects: Iterable[dict[str, Any]], today: date | None = None
+    sessions: Iterable[dict[str, Any]],
+    subjects: Iterable[dict[str, Any]],
+    today: date | None = None,
 ) -> list[dict[str, Any]]:
     """Resume minutos planejados, concluídos e pendentes por disciplina."""
     sessions_by_subject: dict[Any, list[dict[str, Any]]] = {}
@@ -26,7 +29,7 @@ def build_subject_summary(
                 "planejados": sum(int(row["duration"]) for row in rows),
                 "concluídos": sum(
                     int(row["duration"])
-                    for row, status in zip(rows, statuses)
+                    for row, status in zip(rows, statuses, strict=False)
                     if status == "Concluída"
                 ),
                 "pendentes": sum(status == "Pendente" for status in statuses),
@@ -57,7 +60,7 @@ def build_week_summary(
                 "planejados": sum(int(row["duration"]) for row in rows),
                 "concluídos": sum(
                     int(row["duration"])
-                    for row, status in zip(rows, statuses)
+                    for row, status in zip(rows, statuses, strict=False)
                     if status == "Concluída"
                 ),
                 "pendentes": sum(status == "Pendente" for status in statuses),
@@ -140,7 +143,9 @@ def build_adaptive_goal_plan(
         "Priorizar dificuldade": (0.2, 0.6, 0.2),
         "Priorizar pendências": (0.2, 0.2, 0.6),
     }
-    note_weight, difficulty_weight, pending_weight = strategies.get(strategy, strategies["Equilibrada"])
+    note_weight, difficulty_weight, pending_weight = strategies.get(
+        strategy, strategies["Equilibrada"]
+    )
     subject_list = list(subjects)
     if not subject_list or total_minutes <= 0:
         return []
@@ -151,24 +156,35 @@ def build_adaptive_goal_plan(
     pending_by_subject: dict[Any, int] = {}
     for session in sessions:
         if session.get("status") != "Concluída":
-            pending_by_subject[session["subject_id"]] = pending_by_subject.get(session["subject_id"], 0) + int(session["duration"])
+            pending_by_subject[session["subject_id"]] = pending_by_subject.get(
+                session["subject_id"], 0
+            ) + int(session["duration"])
     max_pending = max(pending_by_subject.values(), default=1)
     raw_rows = []
     for subject in subject_list:
         subject_id = subject["_id"]
         subject_evaluations = evaluations_by_subject.get(subject_id, [])
         note_factor = (
-            1 - sum(row["score"] / row["max_score"] for row in subject_evaluations) / len(subject_evaluations)
-            if subject_evaluations else 0.5
+            1
+            - sum(row["score"] / row["max_score"] for row in subject_evaluations)
+            / len(subject_evaluations)
+            if subject_evaluations
+            else 0.5
         )
         topic_difficulties = topics_by_subject.get(subject_id, [])
         difficulty_values = {"LOW": 0.25, "MEDIUM": 0.6, "HIGH": 1.0}
         difficulty_factor = (
-            sum(difficulty_values.get(topic.get("difficulty"), 0.5) for topic in topic_difficulties) / len(topic_difficulties)
-            if topic_difficulties else 0.25
+            sum(difficulty_values.get(topic.get("difficulty"), 0.5) for topic in topic_difficulties)
+            / len(topic_difficulties)
+            if topic_difficulties
+            else 0.25
         )
         pending_factor = pending_by_subject.get(subject_id, 0) / max_pending
-        score = note_factor * note_weight + difficulty_factor * difficulty_weight + pending_factor * pending_weight
+        score = (
+            note_factor * note_weight
+            + difficulty_factor * difficulty_weight
+            + pending_factor * pending_weight
+        )
         raw_rows.append((subject, score, note_factor, difficulty_factor, pending_factor))
     total_score = sum(row[1] for row in raw_rows) or 1
     allocations = [int(total_minutes * row[1] / total_score) for row in raw_rows]
@@ -177,12 +193,16 @@ def build_adaptive_goal_plan(
     for index in order[:remainder]:
         allocations[index] += 1
     result = []
-    for allocation, (subject, score, note_factor, difficulty_factor, pending_factor) in zip(allocations, raw_rows):
+    for allocation, (subject, score, note_factor, difficulty_factor, pending_factor) in zip(
+        allocations, raw_rows, strict=False
+    ):
         signals = [
             (note_factor, "notas abaixo do esperado"),
             (difficulty_factor, "conteúdos difíceis"),
             (pending_factor, "mais tempo pendente"),
         ]
         reason = max(signals, key=lambda signal: signal[0])[1]
-        result.append({"disciplina": subject["name"], "minutos": allocation, "score": score, "motivo": reason})
+        result.append(
+            {"disciplina": subject["name"], "minutos": allocation, "score": score, "motivo": reason}
+        )
     return result

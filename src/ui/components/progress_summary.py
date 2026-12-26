@@ -23,16 +23,18 @@ def render_subject_progress_summary(summary: Iterable[dict[str, Any]]) -> None:
         percentage = min(completed / planned * 100, 100) if planned else 0
         cards.append(
             '<article class="plan-progress-card">'
-            f'<div class="plan-progress-card-heading"><strong>{escape(str(row["disciplina"]))}</strong>'
-            f'<span>{percentage:.0f}%</span></div>'
+            f'<div class="plan-progress-card-heading">'
+            f'<strong>{escape(str(row["disciplina"]))}</strong>'
+            f"<span>{percentage:.0f}%</span></div>"
             f'<div class="plan-progress-track" role="progressbar" aria-valuenow="{percentage:.0f}" '
             'aria-valuemin="0" aria-valuemax="100" '
             f'aria-label="Progresso em {escape(str(row["disciplina"]))}">'
             f'<span style="width:{percentage:.0f}%"></span></div>'
-            f'<div class="plan-progress-card-meta">{completed} de {planned} minutos concluídos</div>'
+            f'<div class="plan-progress-card-meta">'
+            f"{completed} de {planned} minutos concluídos</div>"
             f'<div class="plan-progress-card-status">{int(row["pendentes"])} pendentes · '
-            f'{int(row["atrasadas"])} atrasadas</div>'
-            '</article>'
+            f"{int(row['atrasadas'])} atrasadas</div>"
+            "</article>"
         )
     st.markdown(
         '<div class="plan-progress-grid">' + "".join(cards) + "</div>",

@@ -23,9 +23,7 @@ class FakeAcademicPeriodRepository:
 
     def create(self, user_id, name, normalized_name, start_date, end_date):
         period_id = f"period-{len(self.created) + 1}"
-        self.created.append(
-            (user_id, name, normalized_name, start_date, end_date)
-        )
+        self.created.append((user_id, name, normalized_name, start_date, end_date))
         self.active_owned_ids.add((user_id, period_id))
         return period_id
 
@@ -80,9 +78,7 @@ def test_additional_period_does_not_replace_current_automatically() -> None:
 
 def test_duplicate_legacy_period_name_is_rejected() -> None:
     periods = FakeAcademicPeriodRepository()
-    periods.periods.append(
-        {"_id": "legacy", "user_id": "user-id", "name": "Semestre 2026.2"}
-    )
+    periods.periods.append({"_id": "legacy", "user_id": "user-id", "name": "Semestre 2026.2"})
     service = AcademicPeriodService(periods, FakeUserRepository())
 
     with pytest.raises(ValueError, match="já possui"):
@@ -96,9 +92,7 @@ def test_duplicate_legacy_period_name_is_rejected() -> None:
 
 
 def test_current_period_must_be_active_and_owned() -> None:
-    service = AcademicPeriodService(
-        FakeAcademicPeriodRepository(), FakeUserRepository()
-    )
+    service = AcademicPeriodService(FakeAcademicPeriodRepository(), FakeUserRepository())
 
     with pytest.raises(ValueError, match="período ativo"):
         service.set_current("user-id", "another-period")
@@ -115,9 +109,7 @@ def test_active_owned_period_can_become_current() -> None:
 
 
 def test_current_period_cannot_be_archived() -> None:
-    service = AcademicPeriodService(
-        FakeAcademicPeriodRepository(), FakeUserRepository()
-    )
+    service = AcademicPeriodService(FakeAcademicPeriodRepository(), FakeUserRepository())
 
     with pytest.raises(ValueError, match="outro período atual"):
         service.archive("user-id", "period-id", "period-id")

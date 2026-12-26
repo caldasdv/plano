@@ -8,10 +8,13 @@ from src.domain.academic_period_rules import normalize_academic_period_name
 from src.domain.subject_rules import normalize_subject_name
 from src.domain.topic_rules import normalize_topic_title
 
-
 SAMPLE_KEY = "plano-sample-v1"
 SUBJECTS = (
-    ("Interação Humano-Computador", "#176b5d", ("Heurísticas", "Acessibilidade", "Avaliação prática")),
+    (
+        "Interação Humano-Computador",
+        "#176b5d",
+        ("Heurísticas", "Acessibilidade", "Avaliação prática"),
+    ),
     ("Banco de Dados", "#4b83a6", ("Entidades", "Relacionamentos", "Consultas SQL")),
     ("Engenharia de Software", "#c58b22", ("Scrum", "Backlog", "Testes")),
 )
@@ -54,9 +57,7 @@ def seed_sample_semester(
             "sample_key": SAMPLE_KEY,
         }
     ).inserted_id
-    database.users.update_one(
-        {"_id": user_id}, {"$set": {"current_academic_period_id": period_id}}
-    )
+    database.users.update_one({"_id": user_id}, {"$set": {"current_academic_period_id": period_id}})
     scope = {"user_id": user_id, "academic_period_id": period_id, "sample_key": SAMPLE_KEY}
 
     subject_ids = []
@@ -136,4 +137,3 @@ def seed_sample_semester(
         ]
     )
     return period_id
-

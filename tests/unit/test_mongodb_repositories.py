@@ -62,9 +62,7 @@ def test_list_by_user_applies_user_and_date_range() -> None:
     collection = FakeCollection()
     repository = repository_with(collection)
 
-    repository.list_by_user(
-        "user-id", start_date=date(2026, 8, 24), end_date=date(2026, 8, 30)
-    )
+    repository.list_by_user("user-id", start_date=date(2026, 8, 24), end_date=date(2026, 8, 30))
 
     assert collection.last_query == {
         "user_id": "user-id",
@@ -74,9 +72,7 @@ def test_list_by_user_applies_user_and_date_range() -> None:
 
 def test_archive_period_rejects_missing_or_foreign_period() -> None:
     collection = FakeCollection(matched_count=0)
-    repository = MongoAcademicPeriodRepository(
-        SimpleNamespace(academic_periods=collection)
-    )
+    repository = MongoAcademicPeriodRepository(SimpleNamespace(academic_periods=collection))
 
     with pytest.raises(EntityNotFoundError):
         repository.archive("user-id", "period-id")
@@ -108,9 +104,7 @@ def test_legacy_subject_list_is_explicitly_scoped() -> None:
 
 def test_delete_class_meeting_rejects_missing_or_foreign_document() -> None:
     collection = FakeCollection(deleted_count=0)
-    repository = MongoClassMeetingRepository(
-        SimpleNamespace(class_meetings=collection)
-    )
+    repository = MongoClassMeetingRepository(SimpleNamespace(class_meetings=collection))
 
     with pytest.raises(EntityNotFoundError):
         repository.delete("user-id", "period-id", "meeting-id")
@@ -124,9 +118,7 @@ def test_delete_class_meeting_rejects_missing_or_foreign_document() -> None:
 
 def test_class_meeting_list_is_scoped_by_user_and_period() -> None:
     collection = FakeCollection()
-    repository = MongoClassMeetingRepository(
-        SimpleNamespace(class_meetings=collection)
-    )
+    repository = MongoClassMeetingRepository(SimpleNamespace(class_meetings=collection))
 
     repository.list_by_period("user-id", "period-id")
 
@@ -140,9 +132,7 @@ def test_assign_legacy_subject_uses_atomic_ownership_and_legacy_filter() -> None
     collection = FakeCollection()
     repository = MongoSubjectRepository(SimpleNamespace(subjects=collection))
 
-    repository.assign_legacy_to_period(
-        "user-id", "subject-id", "period-id", "ihc"
-    )
+    repository.assign_legacy_to_period("user-id", "subject-id", "period-id", "ihc")
 
     assert collection.last_query == {
         "_id": "subject-id",
@@ -158,6 +148,4 @@ def test_assign_legacy_subject_rejects_race_or_foreign_document() -> None:
     repository = MongoSubjectRepository(SimpleNamespace(subjects=collection))
 
     with pytest.raises(EntityNotFoundError):
-        repository.assign_legacy_to_period(
-            "user-id", "subject-id", "period-id", "ihc"
-        )
+        repository.assign_legacy_to_period("user-id", "subject-id", "period-id", "ihc")

@@ -14,9 +14,7 @@ from src.ui.feedback import set_success_flash, show_action_error
 
 
 @st.dialog("Adicionar avaliação", width="medium")
-def new_evaluation_dialog(
-    services: ApplicationServices, user: dict, subjects: list[dict]
-) -> None:
+def new_evaluation_dialog(services: ApplicationServices, user: dict, subjects: list[dict]) -> None:
     subjects_by_id = {subject["_id"]: subject for subject in subjects}
     with st.form("new_evaluation", border=False):
         subject_id = st.selectbox(
@@ -80,9 +78,7 @@ def render_grades_section(
         for item in evaluations
         if selected_subject_id is None or item["subject_id"] == selected_subject_id
     ]
-    graded = [
-        item for item in filtered if item.get("score") is not None and item.get("max_score")
-    ]
+    graded = [item for item in filtered if item.get("score") is not None and item.get("max_score")]
     average = (
         sum(item["score"] / item["max_score"] for item in graded) / len(graded) * 10
         if graded
@@ -94,7 +90,10 @@ def render_grades_section(
     metric_cols[2].metric("Média proporcional", f"{average:.1f}/10" if graded else "—", border=True)
 
     if not filtered:
-        st.info("Ainda não há avaliações aqui. Use \"Adicionar avaliação\" para registrar provas e trabalhos.")
+        st.info(
+            'Ainda não há avaliações aqui. Use "Adicionar avaliação" para registrar '
+            "provas e trabalhos."
+        )
         return
     if graded:
         st.subheader("Evolução das notas")

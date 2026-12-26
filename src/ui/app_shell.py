@@ -8,10 +8,9 @@ import streamlit as st
 from dotenv import load_dotenv
 
 from src.ui.auth import require_login
-from src.ui.styles import apply_styles
 from src.ui.feedback import render_flash
 from src.ui.navigation import MAIN_PLACES, TODAY
-
+from src.ui.styles import apply_styles
 
 PROJECT_DIR = Path(__file__).resolve().parents[2]
 

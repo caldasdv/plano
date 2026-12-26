@@ -12,13 +12,22 @@ class FakeTopicRepository:
         return self.topics
 
     def belongs_to_subject(self, user_id, period_id, subject_id, topic_id):
-        return any(topic["_id"] == topic_id and topic["subject_id"] == subject_id for topic in self.topics)
+        return any(
+            topic["_id"] == topic_id and topic["subject_id"] == subject_id for topic in self.topics
+        )
 
     def exists_by_title(self, user_id, period_id, subject_id, parent_id, title_normalized):
-        return any(topic.get("parent_id") == parent_id and topic["title_normalized"] == title_normalized for topic in self.topics)
+        return any(
+            topic.get("parent_id") == parent_id and topic["title_normalized"] == title_normalized
+            for topic in self.topics
+        )
 
-    def create(self, user_id, period_id, subject_id, parent_id, title, normalized, status, difficulty):
-        self.created.append((user_id, period_id, subject_id, parent_id, title, normalized, status, difficulty))
+    def create(
+        self, user_id, period_id, subject_id, parent_id, title, normalized, status, difficulty
+    ):
+        self.created.append(
+            (user_id, period_id, subject_id, parent_id, title, normalized, status, difficulty)
+        )
         return "topic-id"
 
 
@@ -33,15 +42,22 @@ class FakePeriodRepository:
 
 
 def build_service(repository=None):
-    return TopicService(repository or FakeTopicRepository(), FakeSubjectRepository(), FakePeriodRepository())
+    return TopicService(
+        repository or FakeTopicRepository(), FakeSubjectRepository(), FakePeriodRepository()
+    )
 
 
 def test_create_topic_normalizes_title():
     repository = FakeTopicRepository()
 
     result = build_service(repository).create(
-        user_id="user-id", academic_period_id="period-id", subject_id="subject-id",
-        parent_id=None, title="  SQL   básico ", status="NOT_STARTED", difficulty="MEDIUM"
+        user_id="user-id",
+        academic_period_id="period-id",
+        subject_id="subject-id",
+        parent_id=None,
+        title="  SQL   básico ",
+        status="NOT_STARTED",
+        difficulty="MEDIUM",
     )
 
     assert result == "topic-id"
@@ -50,10 +66,17 @@ def test_create_topic_normalizes_title():
 
 def test_create_subtopic_requires_parent_from_same_subject():
     repository = FakeTopicRepository()
-    repository.topics.append({"_id": "other", "subject_id": "other-subject", "title_normalized": "sql"})
+    repository.topics.append(
+        {"_id": "other", "subject_id": "other-subject", "title_normalized": "sql"}
+    )
 
     with pytest.raises(ValueError, match="tópico pai válido"):
         build_service(repository).create(
-            user_id="user-id", academic_period_id="period-id", subject_id="subject-id",
-            parent_id="other", title="JOIN", status="IN_PROGRESS", difficulty="HIGH"
+            user_id="user-id",
+            academic_period_id="period-id",
+            subject_id="subject-id",
+            parent_id="other",
+            title="JOIN",
+            status="IN_PROGRESS",
+            difficulty="HIGH",
         )

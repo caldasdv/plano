@@ -2,20 +2,19 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterable
 from datetime import date, timedelta
-import re
 from typing import Any
 
 import streamlit as st
 
 from src.domain.session_rules import effective_status
 
-
 _AGENDA = st.components.v2.component(
     "study_agenda",
-    html='''<p class="agenda-hint">Deslize para ver a semana completa.</p><div class="agenda-scroll"><div class="agenda" id="agenda-root" role="list" aria-label="Agenda semanal"></div></div>''',
-    css='''
+    html="""<p class="agenda-hint">Deslize para ver a semana completa.</p><div class="agenda-scroll"><div class="agenda" id="agenda-root" role="list" aria-label="Agenda semanal"></div></div>""",
+    css="""
     .agenda-hint { display: none; margin: 0 0 .5rem; color: #3f5f8f; font: .8rem var(--st-font); }
     .agenda-scroll { max-width: 100%; overflow-x: auto; padding: .15rem .15rem .75rem; scrollbar-color: #0474c4 #e8eef8; scrollbar-width: thin; }
     .agenda { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .8rem; min-width: 0; }
@@ -44,8 +43,8 @@ _AGENDA = st.components.v2.component(
     .agenda.dark .session { border-color: #5379ae; border-left-color: var(--session-color, #0474c4); background: #06457f; color: #f4f7fb; }
     .agenda.dark .session strong { color: #a8c4ec; }
     @media (max-width: 768px) { .agenda-hint { display: block; } .agenda-scroll { -webkit-overflow-scrolling: touch; } .agenda { grid-template-columns: repeat(7, minmax(155px, 1fr)); min-width: 1140px; } }
-    ''',
-    js='''
+    """,
+    js="""
     export default function (component) {
       const { data, parentElement, setTriggerValue } = component
       const root = parentElement.querySelector("#agenda-root")
@@ -107,7 +106,7 @@ _AGENDA = st.components.v2.component(
         root.appendChild(section)
       }
     }
-    ''',
+    """,
 )
 
 
@@ -136,7 +135,8 @@ def render_study_agenda(
                 "time": str(session["study_time"]),
                 "topic": str(session["topic"]),
                 "duration": str(session["duration"]),
-                "start_minute": int(session["study_time"][:2]) * 60 + int(session["study_time"][3:]),
+                "start_minute": int(session["study_time"][:2]) * 60
+                + int(session["study_time"][3:]),
                 "status": effective_status(session),
                 "color": str(session.get("subject_color", "#0474C4"))
                 if isinstance(session.get("subject_color"), str)
@@ -169,5 +169,7 @@ def render_study_agenda(
         }
         for offset, weekday in enumerate(weekdays)
     ]
-    result = _AGENDA(key=key, data={"days": days, "dark": dark_mode}, on_selected_change=lambda: None)
+    result = _AGENDA(
+        key=key, data={"days": days, "dark": dark_mode}, on_selected_change=lambda: None
+    )
     return getattr(result, "selected", None)

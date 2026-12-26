@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from datetime import date
-from typing import Any, Iterable, Protocol
+from typing import Any, Protocol
 
 
 class UserRepository(Protocol):
@@ -44,9 +45,7 @@ class SubjectRepository(Protocol):
 
     def list_without_period(self, user_id: Any) -> list[dict[str, Any]]: ...
 
-    def find_legacy_owned(
-        self, user_id: Any, subject_id: Any
-    ) -> dict[str, Any] | None: ...
+    def find_legacy_owned(self, user_id: Any, subject_id: Any) -> dict[str, Any] | None: ...
 
     def belongs_to_user_period(
         self, user_id: Any, subject_id: Any, academic_period_id: Any
@@ -85,9 +84,7 @@ class SubjectRepository(Protocol):
 
 
 class ClassMeetingRepository(Protocol):
-    def list_by_period(
-        self, user_id: Any, academic_period_id: Any
-    ) -> list[dict[str, Any]]: ...
+    def list_by_period(self, user_id: Any, academic_period_id: Any) -> list[dict[str, Any]]: ...
 
     def list_by_weekday(
         self, user_id: Any, academic_period_id: Any, weekday: int
@@ -99,16 +96,35 @@ class ClassMeetingRepository(Protocol):
         self, user_id: Any, academic_period_id: Any, meeting_id: Any, data: dict[str, Any]
     ) -> None: ...
 
-    def delete(
-        self, user_id: Any, academic_period_id: Any, meeting_id: Any
-    ) -> None: ...
+    def delete(self, user_id: Any, academic_period_id: Any, meeting_id: Any) -> None: ...
 
 
 class TopicRepository(Protocol):
-    def list_for_subject(self, user_id: Any, academic_period_id: Any, subject_id: Any) -> list[dict[str, Any]]: ...
-    def belongs_to_subject(self, user_id: Any, academic_period_id: Any, subject_id: Any, topic_id: Any) -> bool: ...
-    def exists_by_title(self, user_id: Any, academic_period_id: Any, subject_id: Any, parent_id: Any | None, title_normalized: str) -> bool: ...
-    def create(self, user_id: Any, academic_period_id: Any, subject_id: Any, parent_id: Any | None, title: str, title_normalized: str, status: str, difficulty: str) -> Any: ...
+    def list_for_subject(
+        self, user_id: Any, academic_period_id: Any, subject_id: Any
+    ) -> list[dict[str, Any]]: ...
+    def belongs_to_subject(
+        self, user_id: Any, academic_period_id: Any, subject_id: Any, topic_id: Any
+    ) -> bool: ...
+    def exists_by_title(
+        self,
+        user_id: Any,
+        academic_period_id: Any,
+        subject_id: Any,
+        parent_id: Any | None,
+        title_normalized: str,
+    ) -> bool: ...
+    def create(
+        self,
+        user_id: Any,
+        academic_period_id: Any,
+        subject_id: Any,
+        parent_id: Any | None,
+        title: str,
+        title_normalized: str,
+        status: str,
+        difficulty: str,
+    ) -> Any: ...
 
 
 class StudySessionRepository(Protocol):
@@ -130,5 +146,7 @@ class StudySessionRepository(Protocol):
 
 
 class EvaluationRepository(Protocol):
-    def list_by_period(self, user_id: Any, academic_period_id: Any, subjects: list[dict[str, Any]]) -> list[dict[str, Any]]: ...
+    def list_by_period(
+        self, user_id: Any, academic_period_id: Any, subjects: list[dict[str, Any]]
+    ) -> list[dict[str, Any]]: ...
     def create(self, data: dict[str, Any]) -> Any: ...

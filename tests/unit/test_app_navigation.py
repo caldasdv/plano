@@ -1,8 +1,8 @@
+import json
+import sys
 from calendar import monthrange
 from datetime import date, time, timedelta
 from pathlib import Path
-import json
-import sys
 
 import pytest
 from streamlit.testing.v1 import AppTest
@@ -10,7 +10,6 @@ from streamlit.testing.v1 import AppTest
 from src.database.connection import get_database
 from src.services.user_service import UserService
 from src.ui.navigation import MAIN_PLACES
-
 
 APP_PATH = Path(__file__).resolve().parents[2] / "app.py"
 PAGES = {
@@ -56,10 +55,10 @@ def assert_page_and_theme(app, title, dark_mode):
     assert any(f">{title}</h1>" in item.value for item in app.markdown)
     assert app.session_state["plan_dark_mode"] is dark_mode
     assert bool(get_database().users.find_one().get("dark_mode", False)) is dark_mode
-    assert any(
-        item.value.startswith('<span class="plan-dark-mode-marker"')
-        for item in app.markdown
-    ) is dark_mode
+    assert (
+        any(item.value.startswith('<span class="plan-dark-mode-marker"') for item in app.markdown)
+        is dark_mode
+    )
 
 
 def test_navigation_has_four_main_places_in_cycle_order():
@@ -95,11 +94,15 @@ def test_new_session_dialog_adds_session(local_app):
 
     assert not app.exception
     assert database.study_sessions.count_documents({}) == before + 1
-    assert database.study_sessions.find_one({"topic": "Revisar normalização"})["status"] == "Pendente"
+    assert (
+        database.study_sessions.find_one({"topic": "Revisar normalização"})["status"] == "Pendente"
+    )
     assert "plan_session_dialog" not in app.session_state
 
 
-@pytest.mark.parametrize(("page", "key"), [("overview", "overview_new_session"), ("weekly", "weekly_new_session")])
+@pytest.mark.parametrize(
+    ("page", "key"), [("overview", "overview_new_session"), ("weekly", "weekly_new_session")]
+)
 def test_planning_pages_show_new_session_button_that_opens_dialog(local_app, page, key):
     app = local_app
     app.switch_page(f"app_pages/{page}.py").run()
@@ -286,14 +289,12 @@ def test_subject_card_leads_to_planning_a_session(local_app):
     assert app.session_state["plan_session_dialog"]["subject_id"] == subject_id
     assert app.selectbox(key="new_session_subject").value == subject_id
 
-    next(
-        item for item in app.text_input if item.label == "O que você vai estudar? *"
-    ).input("Revisar a matéria da última aula")
+    next(item for item in app.text_input if item.label == "O que você vai estudar? *").input(
+        "Revisar a matéria da última aula"
+    )
     # Horário tarde para não conflitar com as sessões da demonstração.
     next(item for item in app.time_input if item.label == "Horário *").set_value(time(23, 0))
-    next(
-        button for button in app.button if button.label == "Adicionar sessão"
-    ).click().run()
+    next(button for button in app.button if button.label == "Adicionar sessão").click().run()
     assert not app.exception
     assert "plan_session_dialog" not in app.session_state
     assert any("Quando estudar" in item.value for item in app.success)
@@ -322,8 +323,7 @@ def test_subject_card_dialogs_add_topics_and_class_times(local_app):
     next(button for button in app.button if button.label == "Adicionar aula").click().run()
     assert not app.exception
     assert (
-        database.class_meetings.count_documents({"subject_id": subject_id})
-        == meetings_before + 1
+        database.class_meetings.count_documents({"subject_id": subject_id}) == meetings_before + 1
     )
 
 

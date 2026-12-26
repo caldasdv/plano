@@ -69,15 +69,16 @@ class MongoAcademicPeriodRepository:
 
     def list_by_user(self, user_id: Any) -> list[dict[str, Any]]:
         return list(
-            self.collection.find({"user_id": user_id}).sort(
-                [("start_date", -1), ("name", 1)]
-            )
+            self.collection.find({"user_id": user_id}).sort([("start_date", -1), ("name", 1)])
         )
 
     def exists_by_normalized_name(self, user_id: Any, normalized_name: str) -> bool:
-        return self.collection.find_one(
-            {"user_id": user_id, "name_normalized": normalized_name}, {"_id": 1}
-        ) is not None
+        return (
+            self.collection.find_one(
+                {"user_id": user_id, "name_normalized": normalized_name}, {"_id": 1}
+            )
+            is not None
+        )
 
     def create(
         self,
@@ -107,9 +108,12 @@ class MongoAcademicPeriodRepository:
             ) from error
 
     def is_active_owned_by(self, user_id: Any, period_id: Any) -> bool:
-        return self.collection.find_one(
-            {"_id": period_id, "user_id": user_id, "status": "ACTIVE"}, {"_id": 1}
-        ) is not None
+        return (
+            self.collection.find_one(
+                {"_id": period_id, "user_id": user_id, "status": "ACTIVE"}, {"_id": 1}
+            )
+            is not None
+        )
 
     def archive(self, user_id: Any, period_id: Any) -> None:
         result = self.collection.update_one(
@@ -141,9 +145,7 @@ class MongoSubjectRepository:
             ).sort("name", 1)
         )
 
-    def find_legacy_owned(
-        self, user_id: Any, subject_id: Any
-    ) -> dict[str, Any] | None:
+    def find_legacy_owned(self, user_id: Any, subject_id: Any) -> dict[str, Any] | None:
         return self.collection.find_one(
             {
                 "_id": subject_id,
@@ -155,26 +157,32 @@ class MongoSubjectRepository:
     def belongs_to_user_period(
         self, user_id: Any, subject_id: Any, academic_period_id: Any
     ) -> bool:
-        return self.collection.find_one(
-            {
-                "_id": subject_id,
-                "user_id": user_id,
-                "academic_period_id": academic_period_id,
-            },
-            {"_id": 1},
-        ) is not None
+        return (
+            self.collection.find_one(
+                {
+                    "_id": subject_id,
+                    "user_id": user_id,
+                    "academic_period_id": academic_period_id,
+                },
+                {"_id": 1},
+            )
+            is not None
+        )
 
     def exists_by_normalized_name(
         self, user_id: Any, academic_period_id: Any, normalized_name: str
     ) -> bool:
-        return self.collection.find_one(
-            {
-                "user_id": user_id,
-                "academic_period_id": academic_period_id,
-                "name_normalized": normalized_name,
-            },
-            {"_id": 1},
-        ) is not None
+        return (
+            self.collection.find_one(
+                {
+                    "user_id": user_id,
+                    "academic_period_id": academic_period_id,
+                    "name_normalized": normalized_name,
+                },
+                {"_id": 1},
+            )
+            is not None
+        )
 
     def create(
         self,
@@ -225,7 +233,9 @@ class MongoSubjectRepository:
         except DuplicateKeyError as error:
             raise DuplicateSubjectError("Você já possui uma disciplina com esse nome.") from error
         if result.matched_count == 0:
-            raise EntityNotFoundError("A disciplina não foi encontrada ou não pertence ao período atual.")
+            raise EntityNotFoundError(
+                "A disciplina não foi encontrada ou não pertence ao período atual."
+            )
 
     def assign_legacy_to_period(
         self,
@@ -263,9 +273,7 @@ class MongoClassMeetingRepository:
     def __init__(self, database) -> None:
         self.collection = database.class_meetings
 
-    def list_by_period(
-        self, user_id: Any, academic_period_id: Any
-    ) -> list[dict[str, Any]]:
+    def list_by_period(self, user_id: Any, academic_period_id: Any) -> list[dict[str, Any]]:
         return list(
             self.collection.find(
                 {"user_id": user_id, "academic_period_id": academic_period_id}
@@ -305,9 +313,7 @@ class MongoClassMeetingRepository:
         if result.matched_count == 0:
             raise EntityNotFoundError("A aula não foi encontrada ou não está mais disponível.")
 
-    def delete(
-        self, user_id: Any, academic_period_id: Any, meeting_id: Any
-    ) -> None:
+    def delete(self, user_id: Any, academic_period_id: Any, meeting_id: Any) -> None:
         result = self.collection.delete_one(
             {
                 "_id": meeting_id,
@@ -323,19 +329,76 @@ class MongoTopicRepository:
     def __init__(self, database) -> None:
         self.collection = database.topics
 
-    def list_for_subject(self, user_id: Any, academic_period_id: Any, subject_id: Any) -> list[dict[str, Any]]:
-        return list(self.collection.find({"user_id": user_id, "academic_period_id": academic_period_id, "subject_id": subject_id}).sort("title", 1))
+    def list_for_subject(
+        self, user_id: Any, academic_period_id: Any, subject_id: Any
+    ) -> list[dict[str, Any]]:
+        return list(
+            self.collection.find(
+                {
+                    "user_id": user_id,
+                    "academic_period_id": academic_period_id,
+                    "subject_id": subject_id,
+                }
+            ).sort("title", 1)
+        )
 
-    def belongs_to_subject(self, user_id: Any, academic_period_id: Any, subject_id: Any, topic_id: Any) -> bool:
-        return self.collection.find_one({"_id": topic_id, "user_id": user_id, "academic_period_id": academic_period_id, "subject_id": subject_id}, {"_id": 1}) is not None
+    def belongs_to_subject(
+        self, user_id: Any, academic_period_id: Any, subject_id: Any, topic_id: Any
+    ) -> bool:
+        return (
+            self.collection.find_one(
+                {
+                    "_id": topic_id,
+                    "user_id": user_id,
+                    "academic_period_id": academic_period_id,
+                    "subject_id": subject_id,
+                },
+                {"_id": 1},
+            )
+            is not None
+        )
 
-    def exists_by_title(self, user_id: Any, academic_period_id: Any, subject_id: Any, parent_id: Any | None, title_normalized: str) -> bool:
-        query = {"user_id": user_id, "academic_period_id": academic_period_id, "subject_id": subject_id, "title_normalized": title_normalized, "parent_id": parent_id}
+    def exists_by_title(
+        self,
+        user_id: Any,
+        academic_period_id: Any,
+        subject_id: Any,
+        parent_id: Any | None,
+        title_normalized: str,
+    ) -> bool:
+        query = {
+            "user_id": user_id,
+            "academic_period_id": academic_period_id,
+            "subject_id": subject_id,
+            "title_normalized": title_normalized,
+            "parent_id": parent_id,
+        }
         return self.collection.find_one(query, {"_id": 1}) is not None
 
-    def create(self, user_id: Any, academic_period_id: Any, subject_id: Any, parent_id: Any | None, title: str, title_normalized: str, status: str, difficulty: str) -> Any:
+    def create(
+        self,
+        user_id: Any,
+        academic_period_id: Any,
+        subject_id: Any,
+        parent_id: Any | None,
+        title: str,
+        title_normalized: str,
+        status: str,
+        difficulty: str,
+    ) -> Any:
         from datetime import UTC, datetime
-        document = {"user_id": user_id, "academic_period_id": academic_period_id, "subject_id": subject_id, "title": title, "title_normalized": title_normalized, "status": status, "difficulty": difficulty, "created_at": datetime.now(UTC), "updated_at": datetime.now(UTC)}
+
+        document = {
+            "user_id": user_id,
+            "academic_period_id": academic_period_id,
+            "subject_id": subject_id,
+            "title": title,
+            "title_normalized": title_normalized,
+            "status": status,
+            "difficulty": difficulty,
+            "created_at": datetime.now(UTC),
+            "updated_at": datetime.now(UTC),
+        }
         if parent_id is not None:
             document["parent_id"] = parent_id
         return self.collection.insert_one(document).inserted_id
@@ -398,9 +461,15 @@ class MongoEvaluationRepository:
     def __init__(self, database) -> None:
         self.collection = database.evaluations
 
-    def list_by_period(self, user_id: Any, academic_period_id: Any, subjects: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    def list_by_period(
+        self, user_id: Any, academic_period_id: Any, subjects: list[dict[str, Any]]
+    ) -> list[dict[str, Any]]:
         names = {subject["_id"]: subject["name"] for subject in subjects}
-        rows = list(self.collection.find({"user_id": user_id, "academic_period_id": academic_period_id}).sort("evaluation_date", 1))
+        rows = list(
+            self.collection.find(
+                {"user_id": user_id, "academic_period_id": academic_period_id}
+            ).sort("evaluation_date", 1)
+        )
         for row in rows:
             row["subject_name"] = names.get(row["subject_id"], "Disciplina indisponível")
         return rows

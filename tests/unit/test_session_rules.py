@@ -43,7 +43,11 @@ def test_overlapping_session_conflicts() -> None:
 
 def test_new_session_requires_topic_and_future_or_today_date() -> None:
     with pytest.raises(SessionValidationError):
-        validate_new_session(topic=" ", study_date=date(2026, 8, 30), duration=30, today=date(2026, 8, 30))
+        validate_new_session(
+            topic=" ", study_date=date(2026, 8, 30), duration=30, today=date(2026, 8, 30)
+        )
 
     with pytest.raises(SessionValidationError):
-        validate_new_session(topic="Revisão", study_date=date(2026, 8, 29), duration=30, today=date(2026, 8, 30))
+        validate_new_session(
+            topic="Revisão", study_date=date(2026, 8, 29), duration=30, today=date(2026, 8, 30)
+        )

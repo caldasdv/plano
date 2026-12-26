@@ -14,14 +14,14 @@ from src.ui.context import load_page_context, load_page_sessions
 from src.ui.feedback import set_success_flash, show_action_error
 from src.ui.sidebar import render_account_sidebar
 
-
 services, user, subjects = load_page_context()
 render_account_sidebar(services, user)
 
 render_page_header(
     "PLANEJAMENTO",
     "Semana",
-    "Suas sessões de estudo e aulas da semana. Selecione uma sessão para concluir, editar ou excluir.",
+    "Suas sessões de estudo e aulas da semana. Selecione uma sessão para "
+    "concluir, editar ou excluir.",
 )
 
 render_new_session_button("weekly_new_session")
@@ -54,8 +54,10 @@ if navigation_columns[2].button("Próxima semana", icon=":material/chevron_right
     st.session_state["weekly_week_offset"] += 1
     st.rerun()
 
-week_start = date.today() - timedelta(days=date.today().weekday()) + timedelta(
-    weeks=st.session_state["weekly_week_offset"]
+week_start = (
+    date.today()
+    - timedelta(days=date.today().weekday())
+    + timedelta(weeks=st.session_state["weekly_week_offset"])
 )
 week_end = week_start + timedelta(days=6)
 sessions = load_page_sessions(
@@ -84,9 +86,7 @@ weekdays = [
 ]
 
 planned_minutes = sum(session["duration"] for session in sessions)
-pending_sessions = [
-    session for session in sessions if effective_status(session) != "Concluída"
-]
+pending_sessions = [session for session in sessions if effective_status(session) != "Concluída"]
 st.caption(f"{week_start:%d/%m} a {week_end:%d/%m/%Y}")
 render_study_rhythm(sessions, week_start)
 summary_columns = st.columns(3)
@@ -95,7 +95,7 @@ summary_columns[1].metric("Tempo planejado", f"{planned_minutes} min")
 summary_columns[2].metric("Pendentes", len(pending_sessions))
 
 if not sessions:
-    st.info("Sua semana ainda está vazia. Use \"Nova sessão\" para começar a organizar seus estudos.")
+    st.info('Sua semana ainda está vazia. Use "Nova sessão" para começar a organizar seus estudos.')
 
 if class_meetings:
     st.caption("Blocos tracejados são aulas da sua grade. Para alterá-las, use Disciplinas.")

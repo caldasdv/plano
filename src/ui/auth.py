@@ -74,7 +74,9 @@ def require_login() -> None:
                 '<div class="plan-login-action-label">Conheça seu plano de estudos</div>',
                 unsafe_allow_html=True,
             )
-            st.caption("Escolha entrar com dados de exemplo ou começar com um plano vazio. Nenhuma conta é necessária.")
+            st.caption(
+                "Escolha entrar com dados de exemplo ou começar com um plano vazio. Nenhuma conta é necessária."
+            )
             if st.button(
                 "Entrar na demonstração",
                 type="primary",
@@ -101,7 +103,10 @@ def require_login() -> None:
         )
         st.stop()
     with left:
-        st.markdown('<div class="plan-login-action-label">Entre para começar a organizar seu período</div>', unsafe_allow_html=True)
+        st.markdown(
+            '<div class="plan-login-action-label">Entre para começar a organizar seu período</div>',
+            unsafe_allow_html=True,
+        )
         st.button("Entrar com Google", type="primary", on_click=st.login, width="stretch")
     st.stop()
 
