@@ -186,7 +186,7 @@ PLANO_LOCAL_AUTH=true \
 - **Google OIDC:** envie `Authorization: Bearer <id_token>`. A API valida o token com `GOOGLE_CLIENT_ID` como audiência; sem `GOOGLE_CLIENT_ID` configurado responde `503`, e token inválido ou expirado responde `401`.
 - **Modo local:** com `PLANO_LOCAL_MODE=true` ou `PLANO_LOCAL_AUTH=true`, envie `X-Local-Profile: demo` (dados de exemplo) ou `X-Local-Profile: empty` (conta vazia). Sem o header, assume `demo`.
 - Sem credenciais e com autenticação local desligada, a API responde `401`.
-- `CORS_ORIGINS` define as origens permitidas separadas por vírgula (padrão: `localhost` e `127.0.0.1` nas portas `5173` e `3000`).
+- `CORS_ORIGINS` define as origens permitidas separadas por vírgula (padrão: `localhost` e `127.0.0.1` nas portas `5173` e `3000`). `"*"` não é permitido junto com credenciais: se `CORS_ORIGINS` contiver `"*"`, a API falha no startup com `ValueError` (fail closed); informe origens explícitas.
 
 ### Endpoints
 
@@ -202,7 +202,7 @@ PLANO_LOCAL_AUTH=true \
 | Avaliações | `GET/POST /api/v1/evaluations` (`?subject_id=...` opcional no GET) |
 | Relatórios | `GET /api/v1/reports/week`, `GET /api/v1/reports/subjects`, `GET /api/v1/reports/evaluations`, `GET /api/v1/reports/adaptive-goal-plan` |
 
-As respostas de tópicos incluem o progresso calculado (`planned_minutes`, `completed_minutes`, `session_count`, `progress`) e as sessões trazem `effective_status`, `subject_name` e `subject_color`. Erros seguem `{"detail": "..."}`: `400` para regra de negócio, `404` para entidade não encontrada, `409` para duplicidade/conflito, `422` para IDs ou payloads inválidos e `503` para banco indisponível ou Google OAuth não configurado.
+As respostas de tópicos incluem o progresso calculado (`planned_minutes`, `completed_minutes`, `session_count`, `progress`) e as sessões trazem `effective_status`, `subject_name` e `subject_color`. Erros de domínio seguem `{"detail": "..."}`: `400` para regra de negócio (incluindo conflitos de horário de sessões e aulas, hoje lançados como `ValueError` por `SessionService` e `ClassMeetingService`), `404` para entidade não encontrada, `409` para duplicidade (`DuplicateSubjectError` e `DuplicateAcademicPeriodError`) e `503` para banco indisponível ou Google OAuth não configurado. O handler de `SessionConflictError` também responde `409` e fica registrado para uso futuro, mas ainda não é acionado por esses services. `422` tem dois formatos: ID inválido na rota ou no corpo retorna `{"detail": "..."}` com string (via `parse_object_id`), enquanto validação de payload Pydantic retorna a lista padrão do FastAPI/Pydantic em `detail`.
 
 ## Arquitetura
 

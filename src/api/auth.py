@@ -22,14 +22,18 @@ def verify_google_id_token(token: str) -> dict[str, str]:
         )
     except Exception as error:
         raise HTTPException(status_code=401, detail="Token inválido ou expirado.") from error
-    subject = str(claims.get("sub", "")).strip()
-    if not subject:
+    raw_sub = claims.get("sub")
+    if not isinstance(raw_sub, str) or not raw_sub.strip():
         raise HTTPException(status_code=401, detail="Token inválido ou expirado.")
+    raw_name = claims.get("name")
+    raw_email = claims.get("email")
+    name = raw_name.strip() if isinstance(raw_name, str) and raw_name.strip() else "Estudante"
+    email = raw_email.strip() if isinstance(raw_email, str) else ""
     return {
         "provider": "google",
-        "subject": subject,
-        "name": str(claims.get("name", "Estudante")).strip() or "Estudante",
-        "email": str(claims.get("email", "")).strip(),
+        "subject": raw_sub.strip(),
+        "name": name,
+        "email": email,
     }
 
 

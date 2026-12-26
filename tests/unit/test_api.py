@@ -7,6 +7,7 @@ from datetime import date, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 
+import mongomock
 import pytest
 from bson import ObjectId
 from fastapi.testclient import TestClient
@@ -15,6 +16,7 @@ from google.oauth2 import id_token as google_id_token
 from src.api.app import create_app
 from src.api.routers import health as health_router
 from src.database import connection
+from src.services import container as container_module
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
@@ -1139,6 +1141,437 @@ def test_error_handling_for_invalid_ids_duplicates_not_found_and_rules(client):
     )
     assert invalid_subject_id.status_code == 422
     assert invalid_subject_id.json() == {"detail": "subject_id inválido."}
+
+
+@pytest.mark.parametrize("origins", ["*", "*,http://localhost:5173"])
+def test_cors_rejects_wildcard_with_credentials(monkeypatch, origins):
+    monkeypatch.setenv("CORS_ORIGINS", origins)
+    with pytest.raises(ValueError, match="CORS_ORIGINS não pode conter"):
+        create_app()
+
+
+def test_cors_allows_configured_origin_and_rejects_other(monkeypatch):
+    monkeypatch.setenv("PLANO_LOCAL_MODE", "true")
+    monkeypatch.setenv("CORS_ORIGINS", "http://localhost:5173")
+    connection.get_database.clear()
+    app = create_app()
+    try:
+        with TestClient(app) as test_client:
+            allowed = test_client.get(
+                "/health", headers={"Origin": "http://localhost:5173"}
+            )
+            assert allowed.status_code == 200
+            assert allowed.headers["access-control-allow-origin"] == "http://localhost:5173"
+            assert allowed.headers["access-control-allow-credentials"] == "true"
+
+            blocked = test_client.get(
+                "/health", headers={"Origin": "https://evil.example"}
+            )
+            assert blocked.status_code == 200
+            assert "access-control-allow-origin" not in blocked.headers
+    finally:
+        connection.get_database.clear()
+
+
+@pytest.mark.parametrize(
+    "claims",
+    [{}, {"sub": ""}, {"sub": None}, {"sub": 123}],
+)
+def test_google_token_requires_non_empty_string_sub(client, monkeypatch, claims):
+    monkeypatch.setenv("GOOGLE_CLIENT_ID", "client-id-teste")
+    monkeypatch.setattr(
+        google_id_token, "verify_oauth2_token", lambda *_args, **_kwargs: claims
+    )
+    response = client.get("/api/v1/me", headers={"Authorization": "Bearer token"})
+    assert response.status_code == 401
+    assert response.json() == {"detail": "Token inválido ou expirado."}
+
+
+def test_google_token_handles_null_name_and_email(client, monkeypatch):
+    monkeypatch.setenv("GOOGLE_CLIENT_ID", "client-id-teste")
+    monkeypatch.setattr(
+        google_id_token,
+        "verify_oauth2_token",
+        lambda *_args, **_kwargs: {"sub": "google-1", "name": None, "email": None},
+    )
+    response = client.get("/api/v1/me", headers={"Authorization": "Bearer token"})
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["name"] == "Estudante"
+    assert payload["email"] == ""
+    assert payload["identity"] == {"provider": "google", "subject": "google-1"}
+
+
+def test_auth_matrix_real_mode_with_local_auth_accepts_local_profile(monkeypatch):
+    monkeypatch.setenv("PLANO_LOCAL_MODE", "false")
+    monkeypatch.setenv("PLANO_LOCAL_AUTH", "true")
+    monkeypatch.delenv("GOOGLE_CLIENT_ID", raising=False)
+    database = mongomock.MongoClient()["plano_estudos_local"]
+    monkeypatch.setattr(container_module, "get_database", lambda: database)
+    connection.get_database.clear()
+    try:
+        with TestClient(create_app()) as test_client:
+            health = test_client.get("/health").json()
+            assert health == {"status": "ok", "local_mode": False, "local_auth": True}
+
+            demo = test_client.get("/api/v1/me", headers=_headers("demo"))
+            empty = test_client.get("/api/v1/me", headers=_headers("empty"))
+            assert demo.status_code == 200
+            assert empty.status_code == 200
+            assert demo.json()["identity"]["subject"] == "local-demo-user"
+            assert empty.json()["identity"]["subject"] == "local-empty-user"
+
+            default = test_client.get("/api/v1/me")
+            assert default.status_code == 200
+            assert default.json()["identity"]["subject"] == "local-demo-user"
+
+            invalid = test_client.get("/api/v1/me", headers=_headers("outro"))
+            assert invalid.status_code == 400
+
+        monkeypatch.setenv("PLANO_LOCAL_AUTH", "false")
+        with TestClient(create_app()) as test_client:
+            rejected = test_client.get("/api/v1/me", headers=_headers("demo"))
+            assert rejected.status_code == 401
+            assert rejected.json()["detail"] == "Autenticação obrigatória."
+    finally:
+        connection.get_database.clear()
+
+
+def test_user_isolation_between_demo_and_empty(client):
+    demo = _headers("demo")
+    empty = _headers("empty")
+
+    demo_periods = client.get("/api/v1/academic-periods", headers=demo).json()
+    demo_subjects = client.get("/api/v1/subjects?scope=all", headers=demo).json()
+    demo_sessions = client.get("/api/v1/sessions", headers=demo).json()
+    demo_meetings = client.get("/api/v1/class-meetings", headers=demo).json()
+    demo_evaluations = client.get("/api/v1/evaluations", headers=demo).json()
+    assert demo_periods and demo_subjects and demo_sessions
+    assert demo_meetings and demo_evaluations
+
+    demo_period_id = demo_periods[0]["id"]
+    demo_subject = demo_subjects[0]
+    demo_subject_id = demo_subject["id"]
+    demo_session = demo_sessions[0]
+    demo_session_id = demo_session["id"]
+    demo_meeting = demo_meetings[0]
+    demo_meeting_id = demo_meeting["id"]
+
+    assert client.get("/api/v1/academic-periods", headers=empty).json() == []
+    assert client.get("/api/v1/subjects?scope=all", headers=empty).json() == []
+    assert client.get("/api/v1/sessions", headers=empty).json() == []
+    assert client.get("/api/v1/class-meetings", headers=empty).json() == []
+    assert client.get("/api/v1/evaluations", headers=empty).json() == []
+
+    empty_period = client.post(
+        "/api/v1/academic-periods",
+        headers=empty,
+        json={
+            "name": "2027.1",
+            "start_date": "2027-01-01",
+            "end_date": "2027-06-30",
+        },
+    )
+    assert empty_period.status_code == 201, empty_period.text
+    empty_period_id = empty_period.json()["id"]
+
+    empty_subject = client.post(
+        "/api/v1/subjects",
+        headers=empty,
+        json={"name": "Disciplina vazia", "color": "#336699"},
+    )
+    assert empty_subject.status_code == 201, empty_subject.text
+    empty_subject_id = empty_subject.json()["id"]
+
+    empty_topic = client.post(
+        f"/api/v1/subjects/{empty_subject_id}/topics",
+        headers=empty,
+        json={"title": "Tópico vazio"},
+    )
+    assert empty_topic.status_code == 201, empty_topic.text
+    empty_topic_id = empty_topic.json()["id"]
+
+    today = date.today()
+    tomorrow_iso = (today + timedelta(days=1)).isoformat()
+    empty_meeting = client.post(
+        "/api/v1/class-meetings",
+        headers=empty,
+        json={
+            "subject_id": empty_subject_id,
+            "weekday": 0,
+            "start_time": "08:00",
+            "end_time": "09:00",
+        },
+    )
+    assert empty_meeting.status_code == 201, empty_meeting.text
+    empty_meeting_id = empty_meeting.json()["id"]
+
+    empty_session = client.post(
+        "/api/v1/sessions",
+        headers=empty,
+        json={
+            "subject_id": empty_subject_id,
+            "topic_id": empty_topic_id,
+            "topic": "Sessão vazia",
+            "study_date": today.isoformat(),
+            "study_time": "08:00",
+            "duration": 30,
+        },
+    )
+    assert empty_session.status_code == 201, empty_session.text
+    empty_session_id = empty_session.json()["id"]
+
+    empty_evaluation = client.post(
+        "/api/v1/evaluations",
+        headers=empty,
+        json={
+            "subject_id": empty_subject_id,
+            "title": "Prova vazia",
+            "type": "Prova",
+            "evaluation_date": today.isoformat(),
+            "score": 5.0,
+            "max_score": 10.0,
+        },
+    )
+    assert empty_evaluation.status_code == 201, empty_evaluation.text
+
+    demo_topics_before = client.get(
+        f"/api/v1/subjects/{demo_subject_id}/topics", headers=demo
+    ).json()
+
+    # Leituras filtram pelo usuário, mesmo com IDs do outro usuário.
+    assert client.get(
+        f"/api/v1/subjects/{demo_subject_id}/topics", headers=empty
+    ).json() == []
+    assert client.get(
+        f"/api/v1/subjects/{empty_subject_id}/topics", headers=demo
+    ).json() == []
+    assert client.get(
+        f"/api/v1/evaluations?subject_id={demo_subject_id}", headers=empty
+    ).json() == []
+    assert client.get(
+        f"/api/v1/evaluations?subject_id={empty_subject_id}", headers=demo
+    ).json() == []
+    empty_subject_ids = {
+        item["id"]
+        for item in client.get("/api/v1/subjects?scope=all", headers=empty).json()
+    }
+    assert empty_subject_ids == {empty_subject_id}
+    assert demo_subject_id not in empty_subject_ids
+    assert [row["id"] for row in client.get("/api/v1/sessions", headers=empty).json()] == [
+        empty_session_id
+    ]
+    assert [row["id"] for row in client.get("/api/v1/class-meetings", headers=empty).json()] == [
+        empty_meeting_id
+    ]
+
+    # Sessões de outro usuário: alterar, concluir, reabrir e excluir.
+    cross_session_payload = {
+        "subject_id": empty_subject_id,
+        "topic": "Tentativa intrusa",
+        "goal": "Não deve alterar",
+        "study_date": tomorrow_iso,
+        "study_time": "23:59",
+        "duration": 15,
+        "priority": "Alta",
+    }
+    assert client.put(
+        f"/api/v1/sessions/{demo_session_id}",
+        headers=empty,
+        json=cross_session_payload,
+    ).status_code == 404
+    assert client.post(
+        f"/api/v1/sessions/{demo_session_id}/complete", headers=empty
+    ).status_code == 404
+    assert client.post(
+        f"/api/v1/sessions/{demo_session_id}/reopen", headers=empty
+    ).status_code == 404
+    assert client.delete(
+        f"/api/v1/sessions/{demo_session_id}", headers=empty
+    ).status_code == 404
+    demo_sessions_after = client.get("/api/v1/sessions", headers=demo).json()
+    demo_session_after = next(
+        row for row in demo_sessions_after if row["id"] == demo_session_id
+    )
+    assert demo_session_after["topic"] == demo_session["topic"]
+    assert demo_session_after["status"] == demo_session["status"]
+    assert demo_session_after["duration"] == demo_session["duration"]
+
+    # Aulas de outro usuário: alterar e excluir.
+    assert client.put(
+        f"/api/v1/class-meetings/{demo_meeting_id}",
+        headers=empty,
+        json={
+            "subject_id": empty_subject_id,
+            "weekday": 2,
+            "start_time": "10:00",
+            "end_time": "11:00",
+            "location": "Invasão",
+        },
+    ).status_code == 404
+    assert client.delete(
+        f"/api/v1/class-meetings/{demo_meeting_id}", headers=empty
+    ).status_code == 404
+    demo_meeting_after = next(
+        row
+        for row in client.get("/api/v1/class-meetings", headers=demo).json()
+        if row["id"] == demo_meeting_id
+    )
+    assert demo_meeting_after["weekday"] == demo_meeting["weekday"]
+    assert demo_meeting_after["start_time"] == demo_meeting["start_time"]
+    assert demo_meeting_after["location"] == demo_meeting["location"]
+
+    # Disciplina de outro usuário: editar e associar período.
+    assert client.put(
+        f"/api/v1/subjects/{demo_subject_id}",
+        headers=empty,
+        json={"name": "Disciplina invadida", "color": "#000000"},
+    ).status_code == 400
+    demo_subject_after = next(
+        item
+        for item in client.get("/api/v1/subjects?scope=all", headers=demo).json()
+        if item["id"] == demo_subject_id
+    )
+    assert demo_subject_after["name"] == demo_subject["name"]
+    assert demo_subject_after["color"] == demo_subject["color"]
+
+    demo_user_id = client.get("/api/v1/me", headers=demo).json()["id"]
+    legacy_id = connection.get_database().subjects.insert_one(
+        {
+            "user_id": ObjectId(demo_user_id),
+            "name": "Legado demo",
+            "name_normalized": "legado demo",
+            "color": "#445566",
+        }
+    ).inserted_id
+    legacy_id_str = str(legacy_id)
+    assert client.post(
+        f"/api/v1/subjects/{legacy_id_str}/assign-period",
+        headers=empty,
+        json={"academic_period_id": empty_period_id},
+    ).status_code == 400
+    assert "academic_period_id" not in connection.get_database().subjects.find_one(
+        {"_id": legacy_id}
+    )
+
+    # Período de outro usuário: ativar e arquivar.
+    assert client.post(
+        f"/api/v1/academic-periods/{demo_period_id}/activate", headers=empty
+    ).status_code == 400
+    assert client.post(
+        f"/api/v1/academic-periods/{demo_period_id}/archive", headers=empty
+    ).status_code == 404
+    demo_period_after = next(
+        item
+        for item in client.get("/api/v1/academic-periods", headers=demo).json()
+        if item["id"] == demo_period_id
+    )
+    assert demo_period_after["status"] == "ACTIVE"
+
+    # Criações com IDs de outro usuário não persistem.
+    demo_evaluations_before = client.get("/api/v1/evaluations", headers=demo).json()
+    demo_meetings_before = client.get("/api/v1/class-meetings", headers=demo).json()
+    demo_sessions_before = client.get("/api/v1/sessions", headers=demo).json()
+    assert client.post(
+        f"/api/v1/subjects/{demo_subject_id}/topics",
+        headers=empty,
+        json={"title": "Tópico intruso"},
+    ).status_code == 400
+    assert client.post(
+        "/api/v1/class-meetings",
+        headers=empty,
+        json={
+            "subject_id": demo_subject_id,
+            "weekday": 6,
+            "start_time": "12:00",
+            "end_time": "13:00",
+        },
+    ).status_code == 400
+    assert client.post(
+        "/api/v1/sessions",
+        headers=empty,
+        json={
+            "subject_id": demo_subject_id,
+            "topic": "Sessão intrusa",
+            "study_date": tomorrow_iso,
+            "study_time": "23:00",
+            "duration": 30,
+        },
+    ).status_code == 400
+    assert client.post(
+        "/api/v1/evaluations",
+        headers=empty,
+        json={
+            "subject_id": demo_subject_id,
+            "title": "Avaliação intrusa",
+            "type": "Prova",
+            "evaluation_date": tomorrow_iso,
+            "score": 5.0,
+            "max_score": 10.0,
+        },
+    ).status_code == 400
+    assert client.get(
+        f"/api/v1/subjects/{demo_subject_id}/topics", headers=demo
+    ).json() == demo_topics_before
+    assert client.get("/api/v1/evaluations", headers=demo).json() == demo_evaluations_before
+    assert client.get("/api/v1/class-meetings", headers=demo).json() == demo_meetings_before
+    assert client.get("/api/v1/sessions", headers=demo).json() == demo_sessions_before
+
+    # Sentido inverso: demo não altera recursos do empty.
+    assert client.put(
+        f"/api/v1/subjects/{empty_subject_id}",
+        headers=demo,
+        json={"name": "Disciplina invadida", "color": "#000000"},
+    ).status_code == 400
+    assert client.post(
+        f"/api/v1/sessions/{empty_session_id}/complete", headers=demo
+    ).status_code == 404
+    assert client.delete(
+        f"/api/v1/sessions/{empty_session_id}", headers=demo
+    ).status_code == 404
+    assert client.delete(
+        f"/api/v1/class-meetings/{empty_meeting_id}", headers=demo
+    ).status_code == 404
+    assert client.post(
+        f"/api/v1/academic-periods/{empty_period_id}/archive", headers=demo
+    ).status_code == 404
+    empty_sessions_after = client.get("/api/v1/sessions", headers=empty).json()
+    assert [row["id"] for row in empty_sessions_after] == [empty_session_id]
+    assert empty_sessions_after[0]["status"] == "Pendente"
+    assert [
+        row["id"] for row in client.get("/api/v1/class-meetings", headers=empty).json()
+    ] == [empty_meeting_id]
+    empty_period_after = next(
+        item
+        for item in client.get("/api/v1/academic-periods", headers=empty).json()
+        if item["id"] == empty_period_id
+    )
+    assert empty_period_after["status"] == "ACTIVE"
+    assert client.get("/api/v1/subjects?scope=all", headers=empty).json()[0][
+        "name"
+    ] == "Disciplina vazia"
+
+
+def test_422_contract_for_invalid_id_and_invalid_payload(client):
+    headers = _headers()
+    invalid_id = client.post(
+        "/api/v1/academic-periods/nao-e-id/activate", headers=headers
+    )
+    assert invalid_id.status_code == 422
+    assert invalid_id.json() == {"detail": "period_id inválido."}
+    assert isinstance(invalid_id.json()["detail"], str)
+
+    invalid_payload = client.post(
+        "/api/v1/academic-periods",
+        headers=headers,
+        json={"name": "Payload incompleto"},
+    )
+    assert invalid_payload.status_code == 422
+    detail = invalid_payload.json()["detail"]
+    assert isinstance(detail, list)
+    assert detail
+    assert isinstance(detail[0], dict)
+    assert {"loc", "msg", "type"} <= set(detail[0])
 
 
 def test_api_import_does_not_load_streamlit():

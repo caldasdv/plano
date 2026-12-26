@@ -45,6 +45,11 @@ def _cors_origins() -> list[str]:
     origins = [origin.strip() for origin in raw.split(",") if origin.strip()]
     if not origins:
         origins = [origin.strip() for origin in DEFAULT_CORS_ORIGINS.split(",")]
+    if "*" in origins:
+        raise ValueError(
+            "CORS_ORIGINS não pode conter '*' quando allow_credentials está habilitado. "
+            "Informe origens explícitas."
+        )
     return origins
 
 
