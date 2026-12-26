@@ -39,9 +39,16 @@ def get_database():
             server_api=ServerApi("1"),
             serverSelectionTimeoutMS=5000,
         )
-        client.admin.command("ping")
-        database = client[settings.database_name]
-        ensure_indexes(database)
+        try:
+            client.admin.command("ping")
+            database = client[settings.database_name]
+            ensure_indexes(database)
+        except Exception:
+            try:
+                client.close()
+            except Exception:
+                pass
+            raise
         _client_cache = client
         _database_cache = database
         return database
