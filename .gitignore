@@ -1,5 +1,6 @@
 .env
 .venv/
+AGENTS.md
 .agents/skills/
 .claude/skills/
 __pycache__/
