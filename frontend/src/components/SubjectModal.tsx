@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import { AlertTriangle, Check } from 'lucide-react';
-import { useQueryClient } from '@tanstack/react-query';
 import { errorMessage } from '../api/client';
 import { subjectsApi } from '../api/endpoints';
+import { useInvalidatePlanner } from '../api/queries';
 import type { Subject } from '../api/types';
 import { useTheme } from '../theme/ThemeContext';
 import { SUBJECT_PALETTE, subjectCssVars } from '../utils/subjectColors';
@@ -23,7 +23,7 @@ export function SubjectModal({ subject, onClose }: SubjectModalProps) {
   const { isDark } = useTheme();
   const { showToast } = useToast();
   const { refreshUser } = useAuth();
-  const queryClient = useQueryClient();
+  const invalidate = useInvalidatePlanner();
   const [name, setName] = useState(subject?.name ?? '');
   const [color, setColor] = useState(subject?.color ?? SUBJECT_PALETTE[0].hex);
   const [error, setError] = useState<string | null>(null);
@@ -45,11 +45,7 @@ export function SubjectModal({ subject, onClose }: SubjectModalProps) {
         await subjectsApi.create({ name: name.trim(), color });
         showToast({ message: 'Disciplina criada' });
       }
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['subjects'] }),
-        queryClient.invalidateQueries({ queryKey: ['reports'] }),
-        queryClient.invalidateQueries({ queryKey: ['me', 'onboarding'] }),
-      ]);
+      await invalidate();
       await refreshUser();
       onClose();
     } catch (submitError) {

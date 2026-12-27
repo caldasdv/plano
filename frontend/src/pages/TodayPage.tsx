@@ -160,9 +160,13 @@ export function TodayPage() {
         message: 'Sessão concluída',
         actionLabel: 'Desfazer',
         onAction: async () => {
-          await sessionsApi.reopen(session.id);
-          await invalidate();
-          showToast({ message: 'Sessão reaberta' });
+          try {
+            await sessionsApi.reopen(session.id);
+            await invalidate();
+            showToast({ message: 'Sessão reaberta' });
+          } catch (reopenError) {
+            throw new Error(errorMessage(reopenError), { cause: reopenError });
+          }
         },
       });
     } catch (completeError) {

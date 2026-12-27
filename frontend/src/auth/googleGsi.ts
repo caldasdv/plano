@@ -30,7 +30,12 @@ declare global {
 }
 
 const GIS_SCRIPT_SRC = 'https://accounts.google.com/gsi/client';
+const GIS_LOAD_TIMEOUT_MS = 8000;
 let loaderPromise: Promise<void> | null = null;
+
+function gisLoadError(message = 'Não foi possível carregar o login do Google. Tente novamente.') {
+  return new Error(message);
+}
 
 export function loadGoogleIdentityServices(): Promise<void> {
   if (typeof window === 'undefined' || typeof document === 'undefined') {
@@ -44,28 +49,56 @@ export function loadGoogleIdentityServices(): Promise<void> {
       const existing = document.querySelector<HTMLScriptElement>(
         `script[src="${GIS_SCRIPT_SRC}"]`
       );
-      if (existing) {
-        existing.addEventListener('load', () => resolve(), { once: true });
-        existing.addEventListener(
-          'error',
-          () => {
-            loaderPromise = null;
-            reject(new Error('Não foi possível carregar o login do Google. Tente novamente.'));
-          },
-          { once: true }
-        );
-        return;
+      const script = existing ?? document.createElement('script');
+      if (!existing) {
+        script.src = GIS_SCRIPT_SRC;
+        script.async = true;
+        script.defer = true;
+        document.head.appendChild(script);
       }
-      const script = document.createElement('script');
-      script.src = GIS_SCRIPT_SRC;
-      script.async = true;
-      script.defer = true;
-      script.onload = () => resolve();
-      script.onerror = () => {
-        loaderPromise = null;
-        reject(new Error('Não foi possível carregar o login do Google. Tente novamente.'));
+
+      let settled = false;
+      let timeoutId: number | undefined;
+
+      const cleanup = () => {
+        if (timeoutId !== undefined) {
+          window.clearTimeout(timeoutId);
+          timeoutId = undefined;
+        }
+        script.removeEventListener('load', handleLoad);
+        script.removeEventListener('error', handleError);
       };
-      document.head.appendChild(script);
+
+      const fail = (error: Error) => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        loaderPromise = null;
+        script.remove();
+        reject(error);
+      };
+
+      function handleLoad() {
+        if (settled) return;
+        if (!window.google?.accounts?.id) {
+          fail(gisLoadError());
+          return;
+        }
+        settled = true;
+        cleanup();
+        loaderPromise = null;
+        resolve();
+      }
+
+      function handleError() {
+        fail(gisLoadError());
+      }
+
+      script.addEventListener('load', handleLoad, { once: true });
+      script.addEventListener('error', handleError, { once: true });
+      timeoutId = window.setTimeout(() => {
+        fail(gisLoadError('Tempo esgotado ao carregar o login do Google. Tente novamente.'));
+      }, GIS_LOAD_TIMEOUT_MS);
     });
   }
   return loaderPromise;

@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from 'react';
 import { X } from 'lucide-react';
+import { errorMessage } from '../api/client';
 
 export interface ToastOptions {
   message: string;
@@ -81,6 +82,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 onClick={async () => {
                   try {
                     await toast.onAction?.();
+                  } catch (actionError) {
+                    showToast({ message: errorMessage(actionError) });
                   } finally {
                     dismiss(toast.id);
                   }

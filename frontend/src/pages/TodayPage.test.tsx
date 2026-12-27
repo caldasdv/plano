@@ -16,7 +16,7 @@ import {
   weekdayIndexMon,
 } from '../utils/dates';
 
-function setup() {
+function setup(options: { reopenError?: boolean } = {}) {
   const now = new Date();
   const todayISO = toISODate(now);
   const sessions = [
@@ -74,6 +74,9 @@ function setup() {
       return { body: { ...session } };
     }
     if (request.path === '/api/v1/sessions/s1/reopen' && request.method === 'POST') {
+      if (options.reopenError) {
+        return { status: 500, body: { detail: 'Não foi possível reabrir a sessão.' } };
+      }
       const session = sessions.find((item) => item.id === 's1')!;
       session.status = 'Pendente';
       session.effective_status = 'Pendente';
@@ -98,7 +101,9 @@ describe('TodayPage', () => {
     ).toBeInTheDocument();
     expect(await screen.findByRole('heading', { name: 'Próximo passo' })).toBeInTheDocument();
 
-    expect(screen.getByRole('heading', { name: 'Estudar joins' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: 'Estudar joins' })
+    ).toBeInTheDocument();
     expect(screen.getByText('Resolver exercícios do capítulo 4')).toBeInTheDocument();
     expect(screen.getAllByText('Praticar índices').length).toBeGreaterThan(0);
     expect(screen.getByText('Sessão atrasada antiga')).toBeInTheDocument();
@@ -118,7 +123,7 @@ describe('TodayPage', () => {
     ).toBeInTheDocument();
 
     const user = userEvent.setup();
-    await user.click(screen.getByRole('button', { name: /Concluir sessão/ }));
+    await user.click(await screen.findByRole('button', { name: /Concluir sessão/ }));
 
     await waitFor(() => {
       expect(
@@ -150,6 +155,31 @@ describe('TodayPage', () => {
       expect(screen.getByRole('heading', { name: 'Estudar joins' })).toBeInTheDocument();
     });
     expect(await screen.findByText('Sessão reaberta')).toBeInTheDocument();
+  });
+
+  it('mostra toast de erro amigável quando Desfazer falha ao reabrir', async () => {
+    const { calls } = setup({ reopenError: true });
+    renderApp('/hoje', { token: 'token-teste' });
+
+    await screen.findByRole('heading', { name: /^(Bom dia|Boa tarde|Boa noite)\.$/ });
+    expect(await screen.findByRole('heading', { name: 'Próximo passo' })).toBeInTheDocument();
+
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: /Concluir sessão/ }));
+    const toastMessage = await screen.findByText('Sessão concluída');
+    const toast = toastMessage.closest('.toast') as HTMLElement;
+    await user.click(within(toast).getByRole('button', { name: 'Desfazer' }));
+
+    expect(await screen.findByText('Não foi possível reabrir a sessão.')).toBeInTheDocument();
+    expect(
+      calls.some(
+        (call) => call.method === 'POST' && call.path === '/api/v1/sessions/s1/reopen'
+      )
+    ).toBe(true);
+    await waitFor(() => {
+      expect(screen.queryByText('Sessão concluída')).not.toBeInTheDocument();
+    });
+    expect(screen.queryByText('Sessão reaberta')).not.toBeInTheDocument();
   });
 
   it('exibe estado vazio honesto quando não há sessões hoje', async () => {

@@ -6,6 +6,7 @@ import {
   HEALTH_GOOGLE,
   HEALTH_LOCAL_AUTH,
   baseApiHandler,
+  makeSession,
   makeUser,
 } from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
@@ -13,6 +14,8 @@ import { renderApp } from '../test/renderApp';
 describe('LoginPage', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+    delete (window as unknown as { google?: unknown }).google;
   });
 
   it('mostra apenas login com Google, sem campos de senha ou dados fixos', async () => {
@@ -87,5 +90,120 @@ describe('LoginPage', () => {
     await waitFor(() => expect(calls.some((call) => call.path === '/health')).toBe(true));
     expect(screen.queryByRole('button', { name: 'Reconectar sessão local' })).not.toBeInTheDocument();
     expect(calls.some((call) => call.path === '/api/v1/me')).toBe(false);
+  });
+
+  it('descarta token residual no modo local e não envia Authorization nas chamadas seguintes', async () => {
+    const localUser = makeUser({ name: 'Estudante Local' });
+    const base = baseApiHandler({ health: HEALTH_LOCAL_AUTH, user: localUser, sessions: [] });
+    const { calls } = installFetchMock((request) => {
+      if (request.path === '/api/v1/me' && request.method === 'GET') {
+        if (request.headers.authorization) {
+          return { status: 401, body: { detail: 'Token inválido ou expirado.' } };
+        }
+        return { body: localUser };
+      }
+      return base(request);
+    });
+
+    renderApp('/disciplinas', { token: 'token-residual' });
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Disciplinas' })
+    ).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 2, name: 'Banco de Dados' })).toBeInTheDocument();
+    await waitFor(() => {
+      expect(calls.some((call) => call.path === '/api/v1/sessions')).toBe(true);
+      expect(calls.some((call) => call.path === '/api/v1/subjects')).toBe(true);
+    });
+
+    expect(sessionStorage.getItem('plano.google.id_token')).toBeNull();
+    expect(sessionStorage.getItem('plano.local_logged_out')).toBeNull();
+
+    const meCalls = calls.filter((call) => call.method === 'GET' && call.path === '/api/v1/me');
+    expect(meCalls.length).toBeGreaterThanOrEqual(2);
+    expect(meCalls[0].headers.authorization).toBe('Bearer token-residual');
+    expect(meCalls[1].headers.authorization).toBeUndefined();
+
+    const afterFallback = calls.filter(
+      (call) =>
+        call.path === '/api/v1/me' && call !== meCalls[0]
+          ? true
+          : ['/api/v1/sessions', '/api/v1/subjects'].includes(call.path) ||
+            call.path.endsWith('/topics')
+    );
+    expect(afterFallback.length).toBeGreaterThan(0);
+    for (const call of afterFallback) {
+      expect(call.headers.authorization).toBeUndefined();
+    }
+  });
+
+  it('em 401 limpa o cache do TanStack Query, redireciona ao login e exibe Reconectar sessão local', async () => {
+    const base = baseApiHandler({
+      health: HEALTH_LOCAL_AUTH,
+      user: makeUser({ name: 'Estudante Local' }),
+      sessions: [makeSession({ id: 's1' })],
+    });
+    installFetchMock((request) => {
+      if (request.path === '/api/v1/sessions/s1/complete' && request.method === 'POST') {
+        return { status: 401, body: { detail: 'Sessão expirada.' } };
+      }
+      return base(request);
+    });
+    const { queryClient } = renderApp('/hoje');
+
+    expect(
+      await screen.findByRole('heading', { name: /^(Bom dia|Boa tarde|Boa noite)\.$/ })
+    ).toBeInTheDocument();
+    expect(await screen.findByText('Estudante Local')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(queryClient.getQueryCache().getAll().length).toBeGreaterThan(0);
+    });
+
+    await userEvent.click(screen.getByRole('button', { name: /Concluir sessão/ }));
+
+    expect(await screen.findByRole('heading', { name: 'Entrar no Plano' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Reconectar sessão local' })
+    ).toBeInTheDocument();
+    await waitFor(() => {
+      expect(queryClient.getQueryCache().getAll()).toHaveLength(0);
+    });
+    expect(sessionStorage.getItem('plano.local_logged_out')).toBe('1');
+    expect(sessionStorage.getItem('plano.google.id_token')).toBeNull();
+  });
+
+  it('limpa o cache antes de aplicar o novo usuário no login Google', async () => {
+    vi.stubEnv('VITE_GOOGLE_CLIENT_ID', 'client-teste');
+    let googleCallback: ((response: { credential?: string }) => void) | undefined;
+    const initialize = vi.fn((config: { callback: (response: { credential?: string }) => void }) => {
+      googleCallback = config.callback;
+    });
+    const prompt = vi.fn(() => {
+      googleCallback?.({ credential: 'novo-token' });
+    });
+    window.google = {
+      accounts: { id: { initialize, prompt } },
+    } as unknown as typeof window.google;
+
+    const userB = makeUser({ id: 'u2', name: 'Estudante B', email: 'b@exemplo.test' });
+    const base = baseApiHandler({ health: HEALTH_GOOGLE, user: userB, sessions: [] });
+    const { calls } = installFetchMock((request) => base(request));
+    const { queryClient } = renderApp('/login');
+
+    await screen.findByRole('heading', { name: 'Entrar no Plano' });
+    queryClient.setQueryData(['stale-user-a'], { id: 'u1' });
+    expect(queryClient.getQueryData(['stale-user-a'])).toBeDefined();
+
+    await userEvent.click(screen.getByRole('button', { name: /Continuar com Google/ }));
+
+    expect(
+      await screen.findByRole('heading', { name: /^(Bom dia|Boa tarde|Boa noite)\.$/ })
+    ).toBeInTheDocument();
+    expect(screen.getByText('Estudante B')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(queryClient.getQueryData(['stale-user-a'])).toBeUndefined();
+    });
+    const meCall = calls.find((call) => call.method === 'GET' && call.path === '/api/v1/me');
+    expect(meCall?.headers.authorization).toBe('Bearer novo-token');
   });
 });

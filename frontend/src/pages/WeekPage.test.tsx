@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { installFetchMock } from '../test/fetchMock';
+import { installFetchMock, type MockResult } from '../test/fetchMock';
 import {
   MEETINGS,
   SUBJECTS,
+  TOPICS,
   baseApiHandler,
   makeSession,
 } from '../test/fixtures';
@@ -12,11 +13,18 @@ import { renderApp } from '../test/renderApp';
 import { addDays, startOfWeek, toISODate } from '../utils/dates';
 import type { StudySession } from '../api/types';
 
-function setup(options: { conflict?: boolean } = {}) {
+interface SetupOptions {
+  conflict?: boolean;
+  topicId?: string | null;
+  topics?: MockResult | (() => Promise<MockResult>);
+}
+
+function setup(options: SetupOptions = {}) {
   const weekStart = startOfWeek(new Date());
   const sessions: StudySession[] = [
     makeSession({
       id: 'sess-w1',
+      topic_id: options.topicId ?? null,
       topic: 'Modelar banco',
       goal: 'Desenhar o modelo lógico',
       study_date: toISODate(weekStart),
@@ -41,6 +49,12 @@ function setup(options: { conflict?: boolean } = {}) {
   ];
   const base = baseApiHandler({ sessions, meetings: MEETINGS, subjects: SUBJECTS });
   const { calls } = installFetchMock((request) => {
+    if (request.path.endsWith('/topics') && request.method === 'GET') {
+      if (request.path === '/api/v1/subjects/s1/topics' && options.topics) {
+        return typeof options.topics === 'function' ? options.topics() : options.topics;
+      }
+      return { body: [] };
+    }
     if (
       request.path === '/api/v1/sessions/sess-w1' &&
       request.method === 'PUT'
@@ -90,9 +104,9 @@ describe('WeekPage', () => {
     expect(screen.getByRole('heading', { name: 'Domingo' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Semana' }));
 
-    await user.click(
-      await screen.findByRole('button', { name: /Sessão: Modelar banco/ })
-    );
+    const gridSession = await screen.findByRole('button', { name: /Sessão: Modelar banco/ });
+    await user.click(gridSession);
+    expect(gridSession).toHaveAttribute('aria-pressed', 'true');
     const drawer = await screen.findByRole('dialog', { name: 'Editar sessão' });
     const timeInput = within(drawer).getByLabelText('Início');
     const dateInput = within(drawer).getByLabelText('Data');
@@ -123,6 +137,12 @@ describe('WeekPage', () => {
       expect(screen.queryByRole('dialog', { name: 'Editar sessão' })).not.toBeInTheDocument();
     });
     expect(await screen.findByText('Sessão atualizada')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /Sessão: Modelar banco/ })).toHaveAttribute(
+        'aria-pressed',
+        'false'
+      );
+    });
   });
 
   it('exibe erro inline no drawer quando a API responde 409 e mantém o drawer aberto', async () => {
@@ -143,6 +163,122 @@ describe('WeekPage', () => {
     expect(alert).toHaveTextContent('Esse horário conflita com outra sessão pendente.');
     expect(screen.getByRole('dialog', { name: 'Editar sessão' })).toBeInTheDocument();
     expect(calls.some((call) => call.method === 'PUT')).toBe(true);
+
+    await user.keyboard('{Escape}');
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'Editar sessão' })).not.toBeInTheDocument();
+    });
+    await waitFor(() => {
+      expect(sessionButton).toHaveAttribute('aria-pressed', 'false');
+    });
+  });
+
+  it('preserva topic_id ao salvar enquanto os tópicos ainda carregam', async () => {
+    let resolveTopics!: (value: MockResult) => void;
+    const topicsPromise = new Promise<MockResult>((resolve) => {
+      resolveTopics = resolve;
+    });
+    const { calls } = setup({ topicId: 't1', topics: () => topicsPromise });
+    const user = userEvent.setup();
+    renderApp('/semana', { token: 'token-teste' });
+
+    await user.click(await screen.findByRole('button', { name: /Sessão: Modelar banco/ }));
+    const drawer = await screen.findByRole('dialog', { name: 'Editar sessão' });
+    const topicSelect = within(drawer).getByLabelText('Conteúdo (opcional)');
+    expect(topicSelect).toHaveValue('t1');
+    expect(
+      within(drawer).getByText('Conteúdo atual (carregando…)')
+    ).toBeInTheDocument();
+
+    await user.click(within(drawer).getByRole('button', { name: 'Salvar alterações' }));
+
+    await waitFor(() => {
+      expect(calls.some((call) => call.method === 'PUT')).toBe(true);
+    });
+    const putCall = calls.find((call) => call.method === 'PUT')!;
+    expect(putCall.body.topic_id).toBe('t1');
+
+    await act(async () => {
+      resolveTopics({ body: [] });
+    });
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'Editar sessão' })).not.toBeInTheDocument();
+    });
+  });
+
+  it('preserva topic_id quando a lista de tópicos falha ao carregar', async () => {
+    const { calls } = setup({
+      topicId: 't1',
+      topics: { status: 500, body: { detail: 'Falha ao carregar conteúdos.' } },
+    });
+    const user = userEvent.setup();
+    renderApp('/semana', { token: 'token-teste' });
+
+    await user.click(await screen.findByRole('button', { name: /Sessão: Modelar banco/ }));
+    const drawer = await screen.findByRole('dialog', { name: 'Editar sessão' });
+    const topicSelect = within(drawer).getByLabelText('Conteúdo (opcional)');
+    expect(
+      await within(drawer).findByText('Conteúdo atual (lista indisponível)')
+    ).toBeInTheDocument();
+    expect(topicSelect).toHaveValue('t1');
+
+    await user.click(within(drawer).getByRole('button', { name: 'Salvar alterações' }));
+
+    await waitFor(() => {
+      expect(calls.some((call) => call.method === 'PUT')).toBe(true);
+    });
+    expect(calls.find((call) => call.method === 'PUT')!.body.topic_id).toBe('t1');
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'Editar sessão' })).not.toBeInTheDocument();
+    });
+  });
+
+  it('envia topic_id null após resposta bem-sucedida sem o tópico atual', async () => {
+    const { calls } = setup({ topicId: 't1', topics: { body: [] } });
+    const user = userEvent.setup();
+    renderApp('/semana', { token: 'token-teste' });
+
+    await user.click(await screen.findByRole('button', { name: /Sessão: Modelar banco/ }));
+    const drawer = await screen.findByRole('dialog', { name: 'Editar sessão' });
+    const topicSelect = within(drawer).getByLabelText('Conteúdo (opcional)');
+    await waitFor(() => {
+      expect(topicSelect).toHaveValue('');
+    });
+    expect(within(drawer).queryByText(/Conteúdo atual/)).not.toBeInTheDocument();
+
+    await user.click(within(drawer).getByRole('button', { name: 'Salvar alterações' }));
+
+    await waitFor(() => {
+      expect(calls.some((call) => call.method === 'PUT')).toBe(true);
+    });
+    expect(calls.find((call) => call.method === 'PUT')!.body.topic_id).toBeNull();
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'Editar sessão' })).not.toBeInTheDocument();
+    });
+  });
+
+  it('limpa topic_id ao trocar explicitamente de disciplina', async () => {
+    const { calls } = setup({ topicId: 't1', topics: { body: [{ ...TOPICS[0] }] } });
+    const user = userEvent.setup();
+    renderApp('/semana', { token: 'token-teste' });
+
+    await user.click(await screen.findByRole('button', { name: /Sessão: Modelar banco/ }));
+    const drawer = await screen.findByRole('dialog', { name: 'Editar sessão' });
+    const topicSelect = within(drawer).getByLabelText('Conteúdo (opcional)');
+    await waitFor(() => {
+      expect(topicSelect).toHaveValue('t1');
+    });
+
+    await user.selectOptions(within(drawer).getByLabelText('Disciplina'), 's2');
+    expect(within(drawer).getByLabelText('Conteúdo (opcional)')).toHaveValue('');
+
+    await user.click(within(drawer).getByRole('button', { name: 'Salvar alterações' }));
+    await waitFor(() => {
+      expect(calls.some((call) => call.method === 'PUT')).toBe(true);
+    });
+    const putBody = calls.find((call) => call.method === 'PUT')!.body;
+    expect(putBody.subject_id).toBe('s2');
+    expect(putBody.topic_id).toBeNull();
   });
 
   it('abre o modal de nova aula pelo botão Nova aula', async () => {

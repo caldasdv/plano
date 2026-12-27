@@ -12,8 +12,16 @@ export interface SessionPreset {
   priority?: Priority;
 }
 
+export interface SessionDrawerOpenOptions {
+  onClose?: () => void;
+}
+
 export interface ShellContextValue {
-  openSessionDrawer: (preset?: SessionPreset, session?: StudySession | null) => void;
+  openSessionDrawer: (
+    preset?: SessionPreset,
+    session?: StudySession | null,
+    options?: SessionDrawerOpenOptions
+  ) => void;
   openPeriodModal: () => void;
 }
 

@@ -76,9 +76,19 @@ export function SessionDrawer({ session, preset, onClose }: SessionDrawerProps) 
   const [confirmingDelete, setConfirmingDelete] = useState(false);
 
   const effectiveSubjectId = subjectId || subjects[0]?.id || '';
-  const { data: topicsData } = useTopics(effectiveSubjectId || null);
-  const topics = topicsData ?? [];
-  const validTopicId = topics.some((item) => item.id === topicId) ? topicId : '';
+  const topicsQuery = useTopics(effectiveSubjectId || null);
+  const topics = topicsQuery.data ?? [];
+  // Enquanto a lista de conteúdos não foi confirmada pela API (carregando ou em erro),
+  // preserva o vínculo original para não descartá-lo silenciosamente ao salvar.
+  const topicsConfirmed = topicsQuery.isSuccess && Array.isArray(topicsQuery.data);
+  const validTopicId = topicId
+    ? topicsConfirmed
+      ? topics.some((item) => item.id === topicId)
+        ? topicId
+        : ''
+      : topicId
+    : '';
+  const topicsPending = Boolean(topicId) && !topicsConfirmed;
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
@@ -321,6 +331,13 @@ export function SessionDrawer({ session, preset, onClose }: SessionDrawerProps) 
                 }}
               >
                 <option value="">Sem conteúdo vinculado</option>
+                {topicsPending ? (
+                  <option value={topicId}>
+                    {topicsQuery.isError
+                      ? 'Conteúdo atual (lista indisponível)'
+                      : 'Conteúdo atual (carregando…)'}
+                  </option>
+                ) : null}
                 {topics.map((item) => (
                   <option key={item.id} value={item.id}>
                     {item.parent_id ? '— ' : ''}

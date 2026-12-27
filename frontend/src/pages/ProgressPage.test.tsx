@@ -177,7 +177,9 @@ describe('ProgressPage', () => {
     expect(strategyCall).toBeDefined();
     expect(strategyCall?.search.get('total_minutes')).toBe('300');
 
-    await user.click(screen.getByRole('button', { name: 'Planejar sessão de 220 min' }));
+    const planButton = screen.getByRole('button', { name: 'Planejar sessão de 220 min' });
+    await waitFor(() => expect(planButton).toBeEnabled());
+    await user.click(planButton);
     const drawer = await screen.findByRole('dialog', { name: 'Nova sessão' });
     expect(within(drawer).getByLabelText('Duração em minutos')).toHaveValue(220);
     expect(within(drawer).getByLabelText('Disciplina')).toHaveValue('s2');
@@ -188,6 +190,9 @@ describe('ProgressPage', () => {
     });
 
     const filter = screen.getByLabelText('Disciplina');
+    await waitFor(() => {
+      expect(within(filter).getByRole('option', { name: 'Cálculo I' })).toBeInTheDocument();
+    });
     fireEvent.change(filter, { target: { value: 's2' } });
     const sessionsCard = within(kpis).getByText('Sessões').parentElement as HTMLElement;
     const doneCard = within(kpis).getByText('Concluído').parentElement as HTMLElement;

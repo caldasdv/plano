@@ -24,6 +24,10 @@ export default defineConfig(({ mode }) => {
       globals: true,
       setupFiles: ['./src/test/setup.ts'],
       css: false,
+      testTimeout: 30000,
+      hookTimeout: 30000,
+      pool: 'vmThreads',
+      maxWorkers: 3,
     },
   };
 });

@@ -115,14 +115,15 @@ describe('SubjectsPage', () => {
           /2 disciplinas no período atual/.test(element.textContent ?? '')
       )
     ).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: /Conteúdos\s+2/ })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: /Horários\s+1/ })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: /Avaliações\s+2/ })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: /Sessões\s+1/ })).toBeInTheDocument();
-
     let panel = await screen.findByRole('tabpanel');
     await waitFor(() => {
       expect(within(panel).getByText('Fundamentos')).toBeInTheDocument();
+    });
+    await waitFor(() => {
+      expect(screen.getByRole('tab', { name: /Conteúdos\s+2/ })).toBeInTheDocument();
+      expect(screen.getByRole('tab', { name: /Horários\s+1/ })).toBeInTheDocument();
+      expect(screen.getByRole('tab', { name: /Avaliações\s+2/ })).toBeInTheDocument();
+      expect(screen.getByRole('tab', { name: /Sessões\s+1/ })).toBeInTheDocument();
     });
     expect(within(panel).getByText('Modelagem')).toBeInTheDocument();
     expect(within(panel).getByText('Em andamento')).toBeInTheDocument();
@@ -241,6 +242,14 @@ describe('SubjectsPage', () => {
     renderApp('/disciplinas', { token: 'token-teste' });
 
     await screen.findByRole('heading', { level: 2, name: 'Banco de Dados' });
+    const countGets = (path: string) =>
+      calls.filter((call) => call.method === 'GET' && call.path === path).length;
+    const getCountsBefore = {
+      sessions: countGets('/api/v1/sessions'),
+      meetings: countGets('/api/v1/class-meetings'),
+      evaluations: countGets('/api/v1/evaluations'),
+      topics: countGets('/api/v1/subjects/s1/topics'),
+    };
     await user.click(screen.getByRole('button', { name: 'Editar' }));
 
     const dialog = await screen.findByRole('dialog', { name: 'Editar disciplina' });
@@ -264,6 +273,13 @@ describe('SubjectsPage', () => {
     expect(putCall).toBeDefined();
     expect(putCall?.body).toEqual({ name: 'Banco de Dados II', color: '#0474C4' });
     expect(await screen.findByText('Disciplina atualizada')).toBeInTheDocument();
+
+    await waitFor(() => {
+      expect(countGets('/api/v1/sessions')).toBeGreaterThan(getCountsBefore.sessions);
+      expect(countGets('/api/v1/class-meetings')).toBeGreaterThan(getCountsBefore.meetings);
+      expect(countGets('/api/v1/evaluations')).toBeGreaterThan(getCountsBefore.evaluations);
+      expect(countGets('/api/v1/subjects/s1/topics')).toBeGreaterThan(getCountsBefore.topics);
+    });
   });
 
   it('vincula disciplina legada ao período atual', async () => {

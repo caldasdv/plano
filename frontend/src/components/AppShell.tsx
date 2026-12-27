@@ -57,6 +57,7 @@ interface DrawerState {
   key: number;
   preset?: SessionPreset;
   session?: StudySession | null;
+  onClose?: () => void;
 }
 
 export function AppShell() {
@@ -93,13 +94,24 @@ export function AppShell() {
     return () => window.removeEventListener('keydown', handleShortcut);
   }, []);
 
-  function openSessionDrawer(preset?: SessionPreset, session?: StudySession | null) {
+  function openSessionDrawer(
+    preset?: SessionPreset,
+    session?: StudySession | null,
+    options?: { onClose?: () => void }
+  ) {
     setMobileNavOpen(false);
     setDrawer((previous) => ({
       key: (previous?.key ?? 0) + 1,
       preset,
       session: session ?? null,
+      onClose: options?.onClose,
     }));
+  }
+
+  function closeSessionDrawer() {
+    const callback = drawer?.onClose;
+    setDrawer(null);
+    callback?.();
   }
 
   function openPeriodModal() {
@@ -473,7 +485,7 @@ export function AppShell() {
             key={drawer.key}
             preset={drawer.preset}
             session={drawer.session}
-            onClose={() => setDrawer(null)}
+            onClose={closeSessionDrawer}
           />
         ) : null}
       </div>

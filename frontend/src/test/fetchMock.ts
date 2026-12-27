@@ -14,7 +14,9 @@ export interface MockResult {
   body?: unknown;
 }
 
-export type MockHandler = (request: MockRequest) => MockResult | undefined;
+export type MockHandler = (
+  request: MockRequest
+) => MockResult | undefined | Promise<MockResult | undefined>;
 
 export function installFetchMock(handler: MockHandler) {
   const calls: MockRequest[] = [];
@@ -55,7 +57,7 @@ export function installFetchMock(handler: MockHandler) {
       headers,
     };
     calls.push(request);
-    const result = handler(request);
+    const result = await handler(request);
     if (!result) {
       throw new Error(`Requisição não mockada: ${method} ${url.pathname}${url.search}`);
     }

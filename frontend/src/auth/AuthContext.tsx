@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -58,6 +59,8 @@ export interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
+const TOKEN_FALLBACK_STATUSES = new Set([401, 403, 503]);
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const [user, setUserState] = useState<UserResponse | null>(null);
@@ -66,6 +69,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string | null>(null);
   const [localLoggedOut, setLocalLoggedOutState] = useState<boolean>(() => isLocalLoggedOut());
   const [reloadKey, setReloadKey] = useState(0);
+  const healthRef = useRef<HealthResponse | null>(null);
 
   const googleClientId = (import.meta.env.VITE_GOOGLE_CLIENT_ID ?? '').trim();
 
@@ -76,10 +80,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     setUnauthorizedHandler(() => {
+      clearAuthToken();
+      if (healthRef.current?.local_auth) {
+        setLocalLoggedOut(true);
+        setLocalLoggedOutState(true);
+      }
       setUserState(null);
+      queryClient.clear();
     });
     return () => setUnauthorizedHandler(null);
-  }, []);
+  }, [queryClient]);
 
   useEffect(() => {
     let cancelled = false;
@@ -90,24 +100,64 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       try {
         const nextHealth = await healthApi.get();
         if (cancelled) return;
+        healthRef.current = nextHealth;
         setHealth(nextHealth);
         const loggedOut = isLocalLoggedOut();
-        setLocalLoggedOutState(loggedOut);
+
+        let resolvedUser: UserResponse | null = null;
+        const token = getAuthToken();
         try {
-          if (nextHealth.local_auth && !loggedOut) {
-            const me = await meApi.getLocal();
-            if (!cancelled) setUserState(me);
-          } else if (getAuthToken()) {
-            const me = await meApi.get();
-            if (!cancelled) setUserState(me);
-          } else {
-            setUserState(null);
+          if (token) {
+            // Token Google existente tem prioridade: tenta validar com Bearer primeiro.
+            try {
+              resolvedUser = await meApi.get();
+            } catch (tokenError) {
+              if (cancelled) return;
+              if (!(tokenError instanceof ApiError)) throw tokenError;
+              const canFallbackLocal =
+                nextHealth.local_auth &&
+                !loggedOut &&
+                TOKEN_FALLBACK_STATUSES.has(tokenError.status);
+              if (!canFallbackLocal) {
+                if (tokenError.status === 401 || tokenError.status === 403) {
+                  clearAuthToken();
+                  setUserState(null);
+                  // Handler global já marcou o estado de logout local, se aplicável.
+                  return;
+                }
+                throw tokenError;
+              }
+              // Token residual/inválido: limpa e conecta pela sessão local sem Authorization.
+              clearAuthToken();
+              resolvedUser = await meApi.getLocal();
+            }
+          } else if (nextHealth.local_auth && !loggedOut) {
+            clearAuthToken();
+            resolvedUser = await meApi.getLocal();
+          }
+
+          if (!cancelled) {
+            if (resolvedUser) {
+              setLocalLoggedOut(false);
+              setLocalLoggedOutState(false);
+            } else if (nextHealth.local_auth) {
+              const stillLoggedOut = isLocalLoggedOut();
+              setLocalLoggedOutState(stillLoggedOut);
+            }
+            setUserState(resolvedUser);
           }
         } catch (innerError) {
           if (cancelled) return;
-          if (innerError instanceof ApiError && (innerError.status === 401 || innerError.status === 403)) {
+          if (
+            innerError instanceof ApiError &&
+            (innerError.status === 401 || innerError.status === 403)
+          ) {
             clearAuthToken();
             setUserState(null);
+            if (nextHealth.local_auth) {
+              setLocalLoggedOut(true);
+              setLocalLoggedOutState(true);
+            }
           } else {
             setUserState(null);
             setError(errorMessage(innerError));
@@ -115,6 +165,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
       } catch (outerError) {
         if (cancelled) return;
+        healthRef.current = null;
         setHealth(null);
         setUserState(null);
         setError(errorMessage(outerError));
@@ -132,19 +183,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const loginWithGoogleCredential = useCallback(
     async (credential: string) => {
       setAuthToken(credential);
-      setLocalLoggedOut(false);
-      setLocalLoggedOutState(false);
       try {
         const me = await meApi.get();
+        queryClient.clear();
+        setLocalLoggedOut(false);
+        setLocalLoggedOutState(false);
         setUserState(me);
         setError(null);
       } catch (loginError) {
         clearAuthToken();
+        queryClient.clear();
         setUserState(null);
+        setError(null);
         throw loginError;
       }
     },
-    []
+    [queryClient]
   );
 
   const logout = useCallback(() => {
@@ -159,17 +213,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const reconnectLocal = useCallback(async () => {
     if (!health?.local_auth) return;
+    clearAuthToken();
     setLocalLoggedOut(false);
     setLocalLoggedOutState(false);
     try {
       const me = await meApi.getLocal();
+      queryClient.clear();
       setUserState(me);
       setError(null);
     } catch (reconnectError) {
       setError(errorMessage(reconnectError));
       throw reconnectError;
     }
-  }, [health]);
+  }, [health, queryClient]);
 
   const refreshUser = useCallback(async () => {
     try {

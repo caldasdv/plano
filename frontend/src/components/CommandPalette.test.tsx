@@ -63,14 +63,14 @@ describe('CommandPalette', () => {
 
     await user.keyboard('{Control>}k{/Control}');
     let dialog = await screen.findByRole('dialog', { name: 'Busca global' });
+    expect(await within(dialog).findByRole('button', { name: /^Banco de Dados/ })).toBeInTheDocument();
+    expect(
+      await within(dialog).findByRole('button', { name: /Estudar joins/ })
+    ).toBeInTheDocument();
     expect(within(dialog).getByText('Ações')).toBeInTheDocument();
     expect(within(dialog).getByText('Disciplinas')).toBeInTheDocument();
     expect(within(dialog).getByText('Sessões')).toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: /Nova sessão/ })).toBeInTheDocument();
-    expect(
-      within(dialog).getByRole('button', { name: /^Banco de Dados/ })
-    ).toBeInTheDocument();
-    expect(within(dialog).getByRole('button', { name: /Estudar joins/ })).toBeInTheDocument();
 
     await user.keyboard('{Escape}');
     await waitFor(() => {
@@ -128,6 +128,9 @@ describe('CommandPalette', () => {
     await user.keyboard('{Meta>}k{/Meta}');
     const dialog = await screen.findByRole('dialog', { name: 'Busca global' });
     await user.type(within(dialog).getByLabelText('Buscar ou adicionar'), 'Cálculo I 90 min 20h');
+    await waitFor(() => {
+      expect(within(dialog).getByRole('button', { name: 'Abrir no editor' })).toBeEnabled();
+    });
 
     await user.keyboard('{ArrowDown}');
     await user.keyboard('{Enter}');

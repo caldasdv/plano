@@ -104,7 +104,9 @@ export function WeekPage() {
 
   function openSession(session: StudySession) {
     setSelectedSessionId(session.id);
-    openSessionDrawer(undefined, session);
+    openSessionDrawer(undefined, session, {
+      onClose: () => setSelectedSessionId(null),
+    });
   }
 
   function renderNowLine() {
