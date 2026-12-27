@@ -15,7 +15,7 @@ Organize o semestre, transforme conteúdos em próximos passos e ajuste seu ritm
 ## Documentação
 
 - [Status do projeto](docs/STATUS.md): o que existe por domínio (backend, UI e pendências), débitos técnicos e inventário das branches remotas.
-- [Arquitetura](docs/ARQUITETURA.md): camadas, fronteira entre núcleo Python e apresentação e caminho recomendado para API HTTP + front React/JS.
+- [Arquitetura](docs/ARQUITETURA.md): camadas, fronteira entre núcleo Python, API HTTP FastAPI e frontend web React/Vite (Streamlit como fallback), e o que ainda falta no caminho da API e do frontend.
 
 ## O produto
 
@@ -29,7 +29,9 @@ O fluxo cobre períodos, disciplinas, grade de aulas, conteúdos, sessões, aval
 
 ## Recursos
 
-- Google OIDC e isolamento por identidade do provedor;
+- login oficial Google Identity Services (botão `renderButton()` com popup) na web e OIDC do Streamlit no fallback, com isolamento por identidade do provedor;
+- app web em React + Vite com `Hoje`, `Semana`, `Progresso`, `Disciplinas` e busca global `⌘K`;
+- tema claro/escuro persistido na conta, com inicialização síncrona do tema escuro sem FOUC;
 - períodos acadêmicos e disciplinas do período atual;
 - grade semanal de aulas com prevenção de conflitos;
 - conteúdos (tópicos e subtópicos) por disciplina;
@@ -37,13 +39,13 @@ O fluxo cobre períodos, disciplinas, grade de aulas, conteúdos, sessões, aval
 - análise de notas por disciplina;
 - metas adaptativas por notas, dificuldade ou pendências;
 - boas-vindas, assistente "Montar meu plano" e Ajuda para quem está começando;
-- tema claro/escuro persistido na conta;
-- acessibilidade WCAG 2.1 AA conferida com axe-core nos dois temas;
-- branch `local-demo` sem Google e sem MongoDB Atlas.
+- acessibilidade WCAG 2.1 AA conferida com axe-core nos dois temas, incluindo contraste WCAG 1.4.11 e pilha LIFO de `Escape`/foco entre camadas sobrepostas;
+- API HTTP FastAPI versionada em `/api/v1/*` sobre o mesmo núcleo Python;
+- interface Streamlit (`app.py`) mantida como fallback/legado, e branch `local-demo` sem Google e sem MongoDB Atlas.
 
 ## Como o app é organizado
 
-A barra lateral tem quatro lugares fixos, na ordem do ciclo de estudo:
+A interface principal é o app web em `frontend/`, servido pelo Vite em desenvolvimento e consumindo a API FastAPI. A navegação lateral tem quatro lugares fixos, na ordem do ciclo de estudo:
 
 | Lugar | Para que serve |
 |---|---|
@@ -52,7 +54,9 @@ A barra lateral tem quatro lugares fixos, na ordem do ciclo de estudo:
 | **Progresso** | meta semanal, carga por disciplina e notas |
 | **Disciplinas** | período atual e um cartão por disciplina com Conteúdos, Horários, Planejar sessão e Editar |
 
-Abaixo do cartão da conta ficam Ajuda, modo claro/escuro e Sair, no mesmo estilo da navegação.
+A busca global `⌘K` (Ctrl/Cmd+K) abre uma paleta de comandos para navegar e criar sessões rapidamente. Abaixo do cartão da conta ficam Ajuda, o alternador de tema claro/escuro (persistido na conta, com inicialização síncrona do tema escuro em `frontend/index.html` para evitar FOUC) e Sair, no mesmo estilo da navegação. O login usa o botão oficial `renderButton()` do Google Identity Services em `frontend/src/auth/googleGsi.ts`, em modo popup.
+
+A interface Streamlit (`app.py`, `app_pages/`, `src/ui/`) permanece como fallback/legado com a mesma organização de lugares, pop-ups e fluxo de boas-vindas descrito abaixo para o caso de uso sem o frontend web.
 
 Cadastrar e editar acontece sempre em pop-up, e só um fica aberto por vez. No primeiro acesso, as boas-vindas oferecem três caminhos:
 
@@ -64,7 +68,9 @@ A Ajuda reúne perguntas frequentes e mostra os balões de novo.
 
 ## Rodar em dois minutos
 
-### Demonstração local
+As instruções abaixo executam a interface **Streamlit**, mantida como fallback/legado. Para rodar o app web principal (React + Vite consumindo a API FastAPI), pule para [Frontend web (React + Vite)](#frontend-web-react--vite).
+
+### Demonstração local (Streamlit)
 
 Não exige Secrets, Google ou banco externo. Os dados são temporários.
 
@@ -95,7 +101,7 @@ python -m streamlit run app.py
 
 O `mise` é opcional: `PLANO_LOCAL_MODE=true mise exec -- python -m streamlit run app.py`.
 
-### Ambiente real
+### Ambiente real (Streamlit)
 
 ```bash
 python -m venv .venv
@@ -217,19 +223,33 @@ uv pip install --python .venv/bin/python -e ".[api,dev]"
 PLANO_LOCAL_MODE=true .venv/bin/python -m uvicorn src.api.app:app --host 127.0.0.1 --port 8000
 ```
 
-Em outro terminal, instale as dependências e inicie o Vite:
+Em outro terminal, instale as dependências de forma reproduzível (`ci` usa o lockfile) e inicie o Vite:
 
 ```bash
-npm --prefix frontend install
+npm --prefix frontend ci
 cp frontend/.env.example frontend/.env.local
 npm --prefix frontend run dev
 ```
 
-Abra `http://localhost:5173`. Em desenvolvimento o Vite faz proxy de `/api` e `/health` para `VITE_DEV_API_PROXY` (padrão `http://127.0.0.1:8000`). Com `PLANO_LOCAL_MODE=true` ou `PLANO_LOCAL_AUTH=true` na API, o frontend conecta automaticamente à sessão local; o botão `Sair` encerra essa sessão no navegador e volta ao login com Google.
+Abra `http://localhost:5173` (recomendado, pois é a origem cadastrada por padrão no Google Cloud e a que usa o proxy local). Em desenvolvimento o Vite faz proxy de `/api` e `/health` para `VITE_DEV_API_PROXY` (padrão `http://127.0.0.1:8000`). Com `PLANO_LOCAL_MODE=true` ou `PLANO_LOCAL_AUTH=true` na API, o frontend conecta automaticamente à sessão local; o botão `Sair` encerra essa sessão no navegador e volta ao login com Google.
 
-Para login com Google, use o mesmo client ID OAuth em `VITE_GOOGLE_CLIENT_ID` (frontend) e `GOOGLE_CLIENT_ID` (API), e inclua a origem do frontend em `CORS_ORIGINS` quando a API não for acessada pelo proxy. Para apontar para outra API, defina `VITE_API_BASE_URL`. Não versione `frontend/.env.local` nem segredos.
+### Variáveis de ambiente: raiz × `frontend/.env.local`
 
-Scripts disponíveis:
+A configuração fica separada em dois arquivos, ambos ignorados pelo git:
+
+- **`.env` na raiz (backend e segredos):** `MONGODB_URI`, `MONGODB_DATABASE`, `PLANO_LOCAL_MODE`, `PLANO_LOCAL_AUTH`, `GOOGLE_CLIENT_ID` e `CORS_ORIGINS`. A API FastAPI valida o ID token do Google usando apenas `GOOGLE_CLIENT_ID` como audiência — não precisa de `client_secret`, `cookie_secret` nem `redirect_uri`. Modelo em [`.env.example`](.env.example).
+- **`frontend/.env.local` (público no navegador):** `VITE_API_BASE_URL=` (vazio para usar o proxy do Vite), `VITE_DEV_API_PROXY=http://127.0.0.1:8000` e `VITE_GOOGLE_CLIENT_ID=<mesmo client_id de GOOGLE_CLIENT_ID>`. Tudo com prefixo `VITE_` fica visível no bundle do navegador; nunca coloque segredos aqui. Modelo em [`frontend/.env.example`](frontend/.env.example).
+
+### Configurar o login Google (Google Cloud Console)
+
+O botão oficial `renderButton()` do Google Identity Services usa o modo **popup** (`ux_mode: 'popup'`). No credencial OAuth 2.0 do tipo **Aplicativo da Web** no Google Cloud Console:
+
+- **Origens JavaScript autorizadas:** `http://localhost:5173`, `http://localhost` e `http://127.0.0.1:5173`.
+- **URIs de redirecionamento autorizados:** deixe vazio (o modo popup do GIS não redireciona).
+- Use o mesmo `client_id` em `VITE_GOOGLE_CLIENT_ID` (frontend) e `GOOGLE_CLIENT_ID` (API).
+- Acesse preferencialmente por `http://localhost:5173`; se a API não for acessada pelo proxy do Vite, inclua a origem do frontend em `CORS_ORIGINS`.
+
+### Scripts disponíveis
 
 ```bash
 npm --prefix frontend run dev        # servidor de desenvolvimento
@@ -245,9 +265,8 @@ Variáveis de ambiente do frontend (modelo em `frontend/.env.example`): `VITE_AP
 ## Arquitetura
 
 ```text
-Streamlit UI / Pages ─┐
-                      ├→ Application Services → Domain + Repository contracts → MongoDB repositories → Atlas ou mongomock local
-FastAPI (src/api/) ───┘
+frontend/ --HTTP--> src/api/ ---> Application Services → Domain + Repository contracts → MongoDB repositories → Atlas ou mongomock local
+Streamlit UI / Pages ────────────┘
 ```
 
 O projeto é um monólito modular. As páginas não acessam o banco diretamente; regras ficam fora do Streamlit e podem ser testadas sem iniciar a aplicação.
@@ -258,7 +277,8 @@ O núcleo Python (`src/config`, `src/database`, `src/domain`, `src/repositories`
 
 | Camada | Responsabilidade |
 |---|---|
-| `app_pages/` e `src/ui/` | telas, navegação, componentes e feedback |
+| `frontend/` | app web React + Vite + TypeScript: login GIS (`renderButton()`), rotas, shell, busca `⌘K`, tema e consumo de `/api/v1/*` |
+| `app_pages/` e `src/ui/` | telas, navegação, componentes e feedback (Streamlit, fallback) |
 | `src/api/` | rotas HTTP REST, autenticação Bearer/local, schemas Pydantic e mapeamento de erros |
 | `src/services/` | casos de uso e coordenação |
 | `src/domain/` | validações, estados e regras puras |
@@ -289,14 +309,16 @@ scripts/                   seed de conta de exemplo
 tests/                     testes unitários, AppTest e isolamento do núcleo
 docs/                      STATUS.md e ARQUITETURA.md
 frontend/                  interface web React + Vite + TypeScript que consome a API /api/v1
-.github/workflows/ci.yml   lint, compileall, isolamento e testes
+.github/workflows/ci.yml   CI: job test (lint, compileall, isolamento, pytest) e job frontend (lint, typecheck, testes, build)
 .env.example               modelo de variáveis de ambiente sem segredos
 assets/                    identidade visual
 ```
 
 ## Testar
 
-Instale as dependências de desenvolvimento com `python -m pip install -e ".[api,streamlit,dev]"` (ou `uv pip install --python .venv/bin/python -e ".[api,streamlit,dev]"`; sem a UI, use `".[api,dev]"`). Os mesmos comandos rodam no CI (`.github/workflows/ci.yml`) com Python 3.12:
+### Python
+
+Instale as dependências de desenvolvimento com `python -m pip install -e ".[api,streamlit,dev]"` (ou `uv pip install --python .venv/bin/python -e ".[api,streamlit,dev]"`; sem a UI, use `".[api,dev]"`). Os mesmos comandos rodam no CI (`.github/workflows/ci.yml`) no job `test` com Python 3.12:
 
 ```bash
 ruff check .
@@ -305,16 +327,30 @@ python -c "import sys, src.config.settings, src.database.connection, src.databas
 python -m pytest -q
 ```
 
-Os testes não exigem Google, Secrets ou Atlas. Os testes de interface usam `streamlit.testing.v1.AppTest` no modo local e cobrem a navegação, os pop-ups, o assistente e as boas-vindas. `tests/unit/test_core_decoupling.py` cobre o isolamento do núcleo sem Streamlit, a leitura de settings e o cache/clear do banco local. `tests/unit/test_api.py` cobre a API FastAPI com `TestClient` e `mongomock`, incluindo autenticação local/Google, todos os fluxos REST e o isolamento de `src.api.app` sem carregar Streamlit.
+Os testes não exigem Google, Secrets ou Atlas. Os testes de interface usam `streamlit.testing.v1.AppTest` no modo local e cobrem a navegação, os pop-ups, o assistente e as boas-vindas. `tests/unit/test_core_decoupling.py` cobre o isolamento do núcleo sem Streamlit, a leitura de settings e o cache/clear do banco local. `tests/unit/test_api.py` cobre a API FastAPI com `TestClient` e `mongomock`, incluindo autenticação local/Google, todos os fluxos REST e o isolamento de `src.api.app` sem carregar Streamlit. A suíte Python tem 165 testes.
+
+### Frontend
+
+```bash
+npm --prefix frontend ci
+npm --prefix frontend run lint
+npm --prefix frontend run typecheck
+npm --prefix frontend test
+npm --prefix frontend run build
+```
+
+Os mesmos passos rodam no job `frontend` do CI com Node 24. A suíte Vitest + Testing Library tem 12 arquivos e 75 testes (auth/GSI, páginas, componentes, foco/`Escape` em camadas e contraste WCAG 1.4.11 dos tokens de tema).
+
+O CI (`.github/workflows/ci.yml`) dispara em `push` para `main` e em `pull_request`, com os jobs `test` (Python 3.12) e `frontend` (Node 24).
 
 ## Branches
 
-Estado verificado na base `origin/main` = `80083fe` (detalhes e commits exatos em [docs/STATUS.md](docs/STATUS.md)):
+Estado verificado na base `origin/main` = `ed5c54a` (detalhes e commits exatos em [docs/STATUS.md](docs/STATUS.md)):
 
 ```text
 main                  produção e fonte de verdade
-dev                   branch legada de integração; está 17 commits atrás de main e sem commits exclusivos
-local-demo            clone executável sem infraestrutura externa; falta sincronizar com main
+dev                   branch legada de integração; está 38 commits atrás de main e sem commits exclusivos
+local-demo            clone executável sem infraestrutura externa; está 22 commits atrás de main e tem 5 commits exclusivos antigos de merge
 ```
 
 Fluxo recomendado para novas mudanças:

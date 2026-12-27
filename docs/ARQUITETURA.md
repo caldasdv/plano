@@ -94,12 +94,13 @@ src/ui/
 frontend/                       frontend web (React + Vite + TypeScript + Tailwind +
                                 TanStack Query) consumindo /api/v1/*
   src/api/                      client HTTP, endpoints, queries e tipos da API
-  src/auth/                     contexto de autenticação Google/local e GSI
+  src/auth/                     contexto de autenticação Google/local e GSI (botão oficial renderButton() em googleGsi.ts)
   src/components/               shell, busca global, modais, popovers e UI base
   src/pages/                    telas Hoje, Semana, Progresso, Disciplinas e Login
-  src/styles/                   tokens e estilos globais
-  src/theme/                    alternância de tema claro/escuro
-  src/utils/                    datas, formatação, agenda, foco/Escape em camadas
+  src/styles/                   tokens e estilos globais (tokens.test.ts verifica contraste WCAG 1.4.11)
+  src/theme/                    alternância de tema claro/escuro persistido na conta
+  src/utils/                    datas, formatação, agenda, foco/pilha LIFO de Escape em useDialogFocus.ts
+  index.html                    inicialização síncrona do tema escuro sem FOUC
   src/test/                     mocks de fetch e utilitários de teste (Vitest)
   package.json                  scripts dev, build, lint, typecheck e test
 scripts/seed_sample_account.py  carga/remoção manual de semestre de exemplo no Atlas
@@ -107,8 +108,9 @@ assets/                         identidade visual
 tests/unit/                     testes de domínio, services, repositórios, gráficos,
                                 AppTest e isolamento do núcleo
 docs/                           STATUS.md e ARQUITETURA.md
-.github/workflows/ci.yml        jobs test (lint, compileall, isolamento, pytest) e
-                                frontend (npm ci, lint, typecheck, Vitest, build)
+.github/workflows/ci.yml        gatilho push em main + pull_request; jobs test (Python 3.12:
+                                lint, compileall, isolamento, pytest) e frontend (Node 24:
+                                npm ci, lint, typecheck, Vitest, build)
 ```
 
 ## Fronteira entre núcleo e apresentação
@@ -118,7 +120,7 @@ docs/                           STATUS.md e ARQUITETURA.md
 - **Núcleo Python:** `src/config`, `src/database`, `src/domain`, `src/repositories`, `src/services`. Recebe dados primitivos/dicionários, valida através do domínio, coordena casos de uso e persiste via repositórios. Deve poder ser importado e testado sem Streamlit instalado; a checagem de CI garante `'streamlit' not in sys.modules` depois de importar `settings`, `connection`, `local_seed`, `container` e `src.api.app`.
 - **Apresentação Streamlit:** `app.py`, `src/app.py`, `app_pages/`, `src/ui/`. Cuida de layout, navegação, estado de sessão do Streamlit, diálogos, upload de feedback visual, autenticação OIDC do Streamlit e coleta de identidade (`get_current_identity`). Páginas não acessam coleções do MongoDB diretamente; chamam `ApplicationServices`.
 - **API HTTP:** `src/api/`. Rotas sincronas (`def`) sobre `ApplicationServices` para rodarem no threadpool sem bloquear o event loop do FastAPI. Injeta o usuário via identidade Google (Bearer ID token validado com `GOOGLE_CLIENT_ID`) ou local (`X-Local-Profile: demo|empty` com `PLANO_LOCAL_MODE`/`PLANO_LOCAL_AUTH`). Mapeia exceções de domínio em `errors.py`: `EntityNotFoundError` → 404, `DuplicateSubjectError` e `DuplicateAcademicPeriodError` → 409, `ValueError` → 400; o handler de `SessionConflictError` → 409 está registrado para uso futuro, mas atualmente `SessionService` e `ClassMeetingService` lançam `ValueError` em conflitos, retornando `400`. Fecha o cache de conexão no shutdown com `get_database.clear()`. CORS vem de `CORS_ORIGINS`, que falha no startup com `ValueError` se contiver `"*"` (allow_credentials habilitado).
-- **Frontend web:** `frontend/`. Aplicação React + Vite + TypeScript com Tailwind e TanStack Query que consome `/api/v1/*` via HTTP e autentica com ID token Google (GSI) ou modo local da API. Cuida de layout, rotas (`/hoje`, `/semana`, `/progresso`, `/disciplinas`, `/login`), cache de dados, tema escuro e interações acessíveis (foco e pilha LIFO de Escape entre camadas sobrepostas). Não duplica regras de negócio nem acessa MongoDB; variáveis `VITE_*` ficam em `.env`/`.env.*` locais ignorados pelo git, com `.env.example` versionado. O Streamlit permanece como fallback durante a transição.
+- **Frontend web:** `frontend/`. Aplicação React + Vite + TypeScript com Tailwind e TanStack Query que consome `/api/v1/*` via HTTP e autentica com ID token Google pelo botão oficial `renderButton()` do Google Identity Services em modo popup (`frontend/src/auth/googleGsi.ts`) ou modo local da API. Cuida de layout, rotas (`/hoje`, `/semana`, `/progresso`, `/disciplinas`, `/login`), cache de dados, tema escuro persistido na conta com inicialização síncrona sem FOUC em `frontend/index.html` e interações acessíveis (foco e pilha LIFO de `Escape` entre camadas sobrepostas em `frontend/src/utils/useDialogFocus.ts`), com contraste WCAG 1.4.11 coberto por `frontend/src/styles/tokens.test.ts`. Não duplica regras de negócio nem acessa MongoDB; variáveis `VITE_*` ficam em `.env`/`.env.*` locais ignorados pelo git, com `.env.example` versionado. O Streamlit permanece como fallback durante a transição.
 - **Configuração e segredos:** o núcleo lê apenas o ambiente do processo via `os.getenv` (não chama `load_dotenv`; o `.env` é carregado por `src/ui/app_shell.py`, `src/api/app.py` e `scripts/seed_sample_account.py`) e, quando rodando dentro do Streamlit, usa os Secrets via helper lazy. Em produção Streamlit Community Cloud, `requirements.txt` continua sendo a fonte de runtime; para desenvolvimento/empacotamento, `pyproject.toml` separa `dependencies` do núcleo dos extras `streamlit`, `api` e `dev`.
 
 Direção permitida:
@@ -152,7 +154,7 @@ PLANO_LOCAL_MODE=true .venv/bin/python -m uvicorn src.api.app:app --reload
 
 ## Frontend web e próximos passos
 
-O frontend web em React + Vite + TypeScript + Tailwind + TanStack Query já está implementado em `frontend/`, consome `/api/v1/*` e cobre as telas atuais (`Hoje`, `Semana`, `Progresso`, `Disciplinas`) além do login Google/local, sem duplicar regras de negócio no cliente. O Streamlit segue disponível como fallback durante a transição. O frontend tem lint, typecheck, testes com Vitest e build validados no job `frontend` do CI.
+O frontend web em React + Vite + TypeScript + Tailwind + TanStack Query já está implementado em `frontend/`, consome `/api/v1/*`, autentica pelo botão oficial `renderButton()` do Google Identity Services (`frontend/src/auth/googleGsi.ts`), inicializa o tema escuro sem FOUC (`frontend/index.html`) e cobre as telas atuais (`Hoje`, `Semana`, `Progresso`, `Disciplinas`) além do login Google/local, sem duplicar regras de negócio no cliente. O Streamlit segue disponível como fallback durante a transição. O frontend tem lint, typecheck, testes com Vitest e build validados no job `frontend` (Node 24) do CI, disparado em `push` para `main` e em `pull_request`, ao lado do job `test` (Python 3.12).
 
 A camada de API HTTP cobre os casos de uso atuais do núcleo com autenticação Google/local e testes com `TestClient`/`mongomock`. O que ainda falta:
 
