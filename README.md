@@ -204,6 +204,44 @@ PLANO_LOCAL_AUTH=true \
 
 As respostas de tópicos incluem o progresso calculado (`planned_minutes`, `completed_minutes`, `session_count`, `progress`) e as sessões trazem `effective_status`, `subject_name` e `subject_color`. Erros de domínio seguem `{"detail": "..."}`: `400` para regra de negócio (incluindo conflitos de horário de sessões e aulas, hoje lançados como `ValueError` por `SessionService` e `ClassMeetingService`), `404` para entidade não encontrada, `409` para duplicidade (`DuplicateSubjectError` e `DuplicateAcademicPeriodError`) e `503` para banco indisponível ou Google OAuth não configurado. O handler de `SessionConflictError` também responde `409` e fica registrado para uso futuro, mas ainda não é acionado por esses services. `422` tem dois formatos: ID inválido na rota ou no corpo retorna `{"detail": "..."}` com string (via `parse_object_id`), enquanto validação de payload Pydantic retorna a lista padrão do FastAPI/Pydantic em `detail`.
 
+## Frontend web (React + Vite)
+
+A interface web fica em `frontend/` (React 19, Vite, TypeScript, Tailwind CSS, React Router, TanStack Query e Lucide). Ela consome a API REST real em `/api/v1/*` e cobre login Google, Hoje, Semana, Progresso, Disciplinas e a busca global `⌘K`.
+
+### Rodar a API e o frontend localmente
+
+Em um terminal, suba a API FastAPI na porta 8000:
+
+```bash
+uv pip install --python .venv/bin/python -e ".[api,dev]"
+PLANO_LOCAL_MODE=true .venv/bin/python -m uvicorn src.api.app:app --host 127.0.0.1 --port 8000
+```
+
+Em outro terminal, instale as dependências e inicie o Vite:
+
+```bash
+npm --prefix frontend install
+cp frontend/.env.example frontend/.env.local
+npm --prefix frontend run dev
+```
+
+Abra `http://localhost:5173`. Em desenvolvimento o Vite faz proxy de `/api` e `/health` para `VITE_DEV_API_PROXY` (padrão `http://127.0.0.1:8000`). Com `PLANO_LOCAL_MODE=true` ou `PLANO_LOCAL_AUTH=true` na API, o frontend conecta automaticamente à sessão local; o botão `Sair` encerra essa sessão no navegador e volta ao login com Google.
+
+Para login com Google, use o mesmo client ID OAuth em `VITE_GOOGLE_CLIENT_ID` (frontend) e `GOOGLE_CLIENT_ID` (API), e inclua a origem do frontend em `CORS_ORIGINS` quando a API não for acessada pelo proxy. Para apontar para outra API, defina `VITE_API_BASE_URL`. Não versione `frontend/.env.local` nem segredos.
+
+Scripts disponíveis:
+
+```bash
+npm --prefix frontend run dev        # servidor de desenvolvimento
+npm --prefix frontend run build      # build de produção em frontend/dist
+npm --prefix frontend run preview    # pré-visualiza o build
+npm --prefix frontend run lint       # ESLint (TypeScript + React Hooks)
+npm --prefix frontend run typecheck  # tsc --noEmit
+npm --prefix frontend test           # Vitest + Testing Library
+```
+
+Variáveis de ambiente do frontend (modelo em `frontend/.env.example`): `VITE_API_BASE_URL`, `VITE_DEV_API_PROXY` e `VITE_GOOGLE_CLIENT_ID`.
+
 ## Arquitetura
 
 ```text
@@ -250,6 +288,7 @@ src/repositories/          interfaces e MongoDB
 scripts/                   seed de conta de exemplo
 tests/                     testes unitários, AppTest e isolamento do núcleo
 docs/                      STATUS.md e ARQUITETURA.md
+frontend/                  interface web React + Vite + TypeScript que consome a API /api/v1
 .github/workflows/ci.yml   lint, compileall, isolamento e testes
 .env.example               modelo de variáveis de ambiente sem segredos
 assets/                    identidade visual
