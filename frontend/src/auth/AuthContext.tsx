@@ -70,6 +70,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [localLoggedOut, setLocalLoggedOutState] = useState<boolean>(() => isLocalLoggedOut());
   const [reloadKey, setReloadKey] = useState(0);
   const healthRef = useRef<HealthResponse | null>(null);
+  const inGoogleLoginRef = useRef(false);
 
   const googleClientId = (import.meta.env.VITE_GOOGLE_CLIENT_ID ?? '').trim();
 
@@ -81,7 +82,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     setUnauthorizedHandler(() => {
       clearAuthToken();
-      if (healthRef.current?.local_auth) {
+      if (!inGoogleLoginRef.current && healthRef.current?.local_auth) {
         setLocalLoggedOut(true);
         setLocalLoggedOutState(true);
       }
@@ -182,6 +183,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const loginWithGoogleCredential = useCallback(
     async (credential: string) => {
+      inGoogleLoginRef.current = true;
       setAuthToken(credential);
       try {
         const me = await meApi.get();
@@ -196,6 +198,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setUserState(null);
         setError(null);
         throw loginError;
+      } finally {
+        inGoogleLoginRef.current = false;
       }
     },
     [queryClient]

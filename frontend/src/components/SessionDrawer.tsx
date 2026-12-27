@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { AlertTriangle, Check, Clock, RotateCcw, Trash2, X } from 'lucide-react';
 import { errorMessage } from '../api/client';
@@ -24,6 +24,7 @@ import {
 } from '../utils/dates';
 import { subjectCssVars } from '../utils/subjectColors';
 import { findNextFreeSlot } from '../utils/schedule';
+import { useDialogFocus } from '../utils/useDialogFocus';
 import type { SessionPreset } from './shellContext';
 
 const DURATION_PRESETS = [30, 45, 60, 90];
@@ -88,17 +89,10 @@ export function SessionDrawer({ session, preset, onClose }: SessionDrawerProps) 
         : ''
       : topicId
     : '';
+  const topicsLoading =
+    Boolean(topicId) && topicsQuery.isPending && topicsQuery.fetchStatus === 'fetching';
   const topicsPending = Boolean(topicId) && !topicsConfirmed;
-
-  useEffect(() => {
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') {
-        onClose();
-      }
-    }
-    document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [onClose]);
+  const panelRef = useDialogFocus<HTMLElement>(onClose);
 
   const isOverdue = session?.effective_status === 'Atrasada';
 
@@ -220,7 +214,14 @@ export function SessionDrawer({ session, preset, onClose }: SessionDrawerProps) 
           if (event.target === event.currentTarget) onClose();
         }}
       />
-      <aside className="drawer-panel" role="dialog" aria-modal="true" aria-label={isEditing ? 'Editar sessão' : 'Nova sessão'}>
+      <aside
+        ref={panelRef}
+        tabIndex={-1}
+        className="drawer-panel"
+        role="dialog"
+        aria-modal="true"
+        aria-label={isEditing ? 'Editar sessão' : 'Nova sessão'}
+      >
         <form onSubmit={handleSubmit} className="flex h-full min-h-0 flex-col" noValidate>
           <header className="flex items-center justify-between gap-3 border-b border-[var(--border-subtle)] px-5 py-4">
             <div>
@@ -333,9 +334,11 @@ export function SessionDrawer({ session, preset, onClose }: SessionDrawerProps) 
                 <option value="">Sem conteúdo vinculado</option>
                 {topicsPending ? (
                   <option value={topicId}>
-                    {topicsQuery.isError
-                      ? 'Conteúdo atual (lista indisponível)'
-                      : 'Conteúdo atual (carregando…)'}
+                    {topicsLoading
+                      ? 'Conteúdo atual (carregando…)'
+                      : topicsQuery.isError
+                        ? 'Conteúdo atual (lista indisponível)'
+                        : 'Conteúdo atual'}
                   </option>
                 ) : null}
                 {topics.map((item) => (

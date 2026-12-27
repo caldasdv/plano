@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -108,6 +108,7 @@ export function TodayPage() {
 
   const [busyId, setBusyId] = useState<string | null>(null);
   const [heroMenuOpen, setHeroMenuOpen] = useState(false);
+  const heroMenuTriggerRef = useRef<HTMLButtonElement>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [guideOpen, setGuideOpen] = useState(true);
   const [guidePending, setGuidePending] = useState(false);
@@ -116,6 +117,19 @@ export function TodayPage() {
     open: boolean;
     meeting?: ClassMeeting | null;
   } | null>(null);
+
+  useEffect(() => {
+    if (!heroMenuOpen) return;
+    function handleEscape(event: KeyboardEvent) {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      setHeroMenuOpen(false);
+      setConfirmDeleteId(null);
+      heroMenuTriggerRef.current?.focus();
+    }
+    document.addEventListener('keydown', handleEscape);
+    return () => document.removeEventListener('keydown', handleEscape);
+  }, [heroMenuOpen]);
 
   const todaySessions = sessions.filter((session) => session.study_date === todayISO);
   const plannedMinutesToday = todaySessions.reduce((total, session) => total + session.duration, 0);
@@ -453,6 +467,7 @@ export function TodayPage() {
                   </Badge>
                   <div className="relative ml-auto">
                     <button
+                      ref={heroMenuTriggerRef}
                       type="button"
                       className="btn btn-ghost btn-icon"
                       aria-label="Mais ações da sessão"

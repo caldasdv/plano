@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   BookOpen,
@@ -79,6 +79,7 @@ export function AppShell() {
   const [periodModalOpen, setPeriodModalOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [drawer, setDrawer] = useState<DrawerState | null>(null);
+  const periodTriggerRef = useRef<HTMLButtonElement>(null);
 
   const currentPeriod = periods.find((period) => period.id === user?.current_academic_period_id);
   const pageLabel = pageLabelFor(location.pathname);
@@ -93,6 +94,18 @@ export function AppShell() {
     window.addEventListener('keydown', handleShortcut);
     return () => window.removeEventListener('keydown', handleShortcut);
   }, []);
+
+  useEffect(() => {
+    if (!periodOpen) return;
+    function handleEscape(event: KeyboardEvent) {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      setPeriodOpen(false);
+      periodTriggerRef.current?.focus();
+    }
+    document.addEventListener('keydown', handleEscape);
+    return () => document.removeEventListener('keydown', handleEscape);
+  }, [periodOpen]);
 
   function openSessionDrawer(
     preset?: SessionPreset,
@@ -181,6 +194,7 @@ export function AppShell() {
 
       <div className="relative z-30 px-3">
         <button
+          ref={periodTriggerRef}
           type="button"
           className="flex w-full items-center gap-2 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-field)] px-3 py-2 text-left transition-colors hover:bg-[var(--bg-hover)]"
           aria-haspopup="menu"

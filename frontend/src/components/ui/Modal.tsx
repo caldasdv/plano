@@ -1,5 +1,6 @@
-import { useEffect, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { X } from 'lucide-react';
+import { useDialogFocus } from '../../utils/useDialogFocus';
 
 export interface ModalProps {
   title: string;
@@ -17,16 +18,7 @@ const MAX_WIDTH: Record<NonNullable<ModalProps['size']>, string> = {
 };
 
 export function Modal({ title, subtitle, onClose, children, footer, size = 'md' }: ModalProps) {
-  useEffect(() => {
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') {
-        event.stopPropagation();
-        onClose();
-      }
-    }
-    document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [onClose]);
+  const panelRef = useDialogFocus<HTMLDivElement>(onClose);
 
   return (
     <div
@@ -36,6 +28,8 @@ export function Modal({ title, subtitle, onClose, children, footer, size = 'md' 
       }}
     >
       <div
+        ref={panelRef}
+        tabIndex={-1}
         className="modal-panel"
         role="dialog"
         aria-modal="true"

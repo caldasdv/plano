@@ -10,6 +10,7 @@
   --bg-surface: #ffffff;
   --bg-subtle: #eaf1f8;
   --bg-field: #f7fafd;
+  --track-bg: #EAF1F8;
   --bg-hover: #eef4fa;
   --bg-active: #e3effa;
 
@@ -80,6 +81,7 @@
   --bg-surface: #111c2e;
   --bg-subtle: #17263c;
   --bg-field: #0e192a;
+  --track-bg: #0E192A;
   --bg-hover: #17273d;
   --bg-active: #1b3350;
 

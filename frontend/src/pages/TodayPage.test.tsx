@@ -182,6 +182,25 @@ describe('TodayPage', () => {
     expect(screen.queryByText('Sessão reaberta')).not.toBeInTheDocument();
   });
 
+  it('fecha o menu Mais ações com Escape e devolve o foco ao botão gatilho', async () => {
+    setup();
+    const user = userEvent.setup();
+    renderApp('/hoje', { token: 'token-teste' });
+
+    await screen.findByRole('heading', { name: 'Estudar joins' });
+    const trigger = screen.getByRole('button', { name: 'Mais ações da sessão' });
+
+    await user.click(trigger);
+    expect(screen.getByRole('menu', { name: 'Ações da sessão' })).toBeInTheDocument();
+
+    screen.getByRole('menuitem', { name: 'Editar' }).focus();
+    await user.keyboard('{Escape}');
+
+    expect(screen.queryByRole('menu', { name: 'Ações da sessão' })).not.toBeInTheDocument();
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    expect(trigger).toHaveFocus();
+  });
+
   it('exibe estado vazio honesto quando não há sessões hoje', async () => {
     const now = new Date();
     const base = baseApiHandler({

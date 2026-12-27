@@ -172,6 +172,46 @@ describe('LoginPage', () => {
     expect(sessionStorage.getItem('plano.google.id_token')).toBeNull();
   });
 
+  it('não grava logout local quando o login Google falha com 401 em modo local_auth', async () => {
+    vi.stubEnv('VITE_GOOGLE_CLIENT_ID', 'client-teste');
+    let googleCallback: ((response: { credential?: string }) => void) | undefined;
+    const initialize = vi.fn((config: { callback: (response: { credential?: string }) => void }) => {
+      googleCallback = config.callback;
+    });
+    const prompt = vi.fn(() => {
+      googleCallback?.({ credential: 'token-invalido' });
+    });
+    window.google = {
+      accounts: { id: { initialize, prompt } },
+    } as unknown as typeof window.google;
+
+    const base = baseApiHandler({
+      health: HEALTH_LOCAL_AUTH,
+      user: makeUser(),
+      sessions: [],
+    });
+    installFetchMock((request) => {
+      if (request.path === '/api/v1/me' && request.method === 'GET') {
+        if (request.headers.authorization) {
+          return { status: 401, body: { detail: 'Token Google inválido.' } };
+        }
+        // Mantém a tela de login sem sessão local ativa.
+        return { status: 500, body: { detail: 'Falha temporária.' } };
+      }
+      return base(request);
+    });
+
+    renderApp('/login');
+    await screen.findByRole('heading', { name: 'Entrar no Plano' });
+    expect(sessionStorage.getItem('plano.local_logged_out')).toBeNull();
+
+    await userEvent.click(screen.getByRole('button', { name: /Continuar com Google/ }));
+
+    expect(await screen.findByText('Token Google inválido.')).toBeInTheDocument();
+    expect(sessionStorage.getItem('plano.local_logged_out')).toBeNull();
+    expect(sessionStorage.getItem('plano.google.id_token')).toBeNull();
+  });
+
   it('limpa o cache antes de aplicar o novo usuário no login Google', async () => {
     vi.stubEnv('VITE_GOOGLE_CLIENT_ID', 'client-teste');
     let googleCallback: ((response: { credential?: string }) => void) | undefined;

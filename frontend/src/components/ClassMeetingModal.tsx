@@ -127,6 +127,7 @@ export function ClassMeetingModal({ meeting, preset, onClose }: ClassMeetingModa
           value={effectiveSubjectId}
           onChange={(event) => setSubjectId(event.target.value)}
           disabled={subjects.length === 0}
+          autoFocus
         >
           {subjects.length === 0 ? <option value="">Nenhuma disciplina cadastrada</option> : null}
           {subjects.map((subject) => (

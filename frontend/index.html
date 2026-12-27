@@ -9,6 +9,14 @@
       content="Plano: organize seu semestre, planeje sessões de estudo e acompanhe seu progresso com clareza."
     />
     <title>Plano — Seu espaço de estudos</title>
+    <script>
+      try {
+        if (localStorage.getItem('plano.theme') === 'dark') {
+          document.documentElement.dataset.theme = 'dark';
+          document.documentElement.style.colorScheme = 'dark';
+        }
+      } catch {}
+    </script>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />

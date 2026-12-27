@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useMemo, useState, type KeyboardEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   BookOpen,
@@ -28,6 +28,7 @@ import { useTheme } from '../theme/ThemeContext';
 import { useToast } from './Toast';
 import { Kbd } from './ui/Kbd';
 import { cx } from '../utils/cx';
+import { useDialogFocus } from '../utils/useDialogFocus';
 
 export interface CommandPaletteProps {
   onClose: () => void;
@@ -74,11 +75,7 @@ export function CommandPalette({
   const [activeIndex, setActiveIndex] = useState(0);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    inputRef.current?.focus();
-  }, []);
+  const panelRef = useDialogFocus<HTMLDivElement>(onClose);
 
   const normalizedQuery = normalizeSearchText(query.trim());
   const parsed = useMemo(
@@ -230,12 +227,6 @@ export function CommandPalette({
   const safeIndex = totalSelectable > 0 ? Math.min(activeIndex, totalSelectable - 1) : 0;
 
   function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      event.stopPropagation();
-      onClose();
-      return;
-    }
     if (event.key === 'ArrowDown') {
       event.preventDefault();
       if (totalSelectable > 0) setActiveIndex((safeIndex + 1) % totalSelectable);
@@ -281,6 +272,8 @@ export function CommandPalette({
       }}
     >
       <div
+        ref={panelRef}
+        tabIndex={-1}
         className="modal-panel flex max-h-[min(640px,80vh)] flex-col overflow-hidden"
         style={{ maxWidth: '600px' }}
         role="dialog"
@@ -291,7 +284,6 @@ export function CommandPalette({
         <div className="flex items-center gap-3 border-b border-[var(--border-subtle)] px-4 py-3">
           <Search size={18} className="flex-none text-[var(--text-tertiary)]" aria-hidden="true" />
           <input
-            ref={inputRef}
             type="text"
             className="min-w-0 flex-1 bg-transparent text-[15px] text-[var(--text-primary)] outline-none placeholder:text-[var(--text-tertiary)]"
             placeholder="Buscar ou adicionar… ex.: Banco de Dados 45 min amanhã 18h"

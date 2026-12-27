@@ -57,6 +57,24 @@ describe('AppShell', () => {
     });
   });
 
+  it('fecha o menu de período com Escape e devolve o foco ao botão gatilho', async () => {
+    installFetchMock(baseApiHandler({ user: makeUser() }));
+    renderApp('/hoje', { token: 'token-teste' });
+
+    await screen.findByRole('heading', { name: /^(Bom dia|Boa tarde|Boa noite)\.$/ });
+    const trigger = screen.getByRole('button', { name: 'Selecionar período acadêmico' });
+
+    await userEvent.click(trigger);
+    expect(screen.getByRole('menu', { name: 'Períodos acadêmicos' })).toBeInTheDocument();
+
+    screen.getByRole('button', { name: 'Novo período' }).focus();
+    await userEvent.keyboard('{Escape}');
+
+    expect(screen.queryByRole('menu', { name: 'Períodos acadêmicos' })).not.toBeInTheDocument();
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    expect(trigger).toHaveFocus();
+  });
+
   it('faz logout limpando o token e volta para o login', async () => {
     installFetchMock(baseApiHandler({ user: makeUser() }));
     renderApp('/hoje', { token: 'token-teste' });

@@ -11,12 +11,14 @@ import {
 } from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
 import { addDays, startOfWeek, toISODate } from '../utils/dates';
-import type { StudySession } from '../api/types';
+import type { StudySession, Subject } from '../api/types';
 
 interface SetupOptions {
   conflict?: boolean;
   topicId?: string | null;
   topics?: MockResult | (() => Promise<MockResult>);
+  subjects?: Subject[];
+  sessionSubjectId?: string;
 }
 
 function setup(options: SetupOptions = {}) {
@@ -24,6 +26,7 @@ function setup(options: SetupOptions = {}) {
   const sessions: StudySession[] = [
     makeSession({
       id: 'sess-w1',
+      subject_id: options.sessionSubjectId ?? 's1',
       topic_id: options.topicId ?? null,
       topic: 'Modelar banco',
       goal: 'Desenhar o modelo lógico',
@@ -47,7 +50,11 @@ function setup(options: SetupOptions = {}) {
       effective_status: 'Pendente',
     }),
   ];
-  const base = baseApiHandler({ sessions, meetings: MEETINGS, subjects: SUBJECTS });
+  const base = baseApiHandler({
+    sessions,
+    meetings: MEETINGS,
+    subjects: options.subjects ?? SUBJECTS,
+  });
   const { calls } = installFetchMock((request) => {
     if (request.path.endsWith('/topics') && request.method === 'GET') {
       if (request.path === '/api/v1/subjects/s1/topics' && options.topics) {
@@ -281,6 +288,20 @@ describe('WeekPage', () => {
     expect(putBody.topic_id).toBeNull();
   });
 
+  it('não exibe carregando no vínculo de conteúdo quando a query de tópicos está desabilitada', async () => {
+    setup({ topicId: 't1', subjects: [], sessionSubjectId: '' });
+    const user = userEvent.setup();
+    renderApp('/semana', { token: 'token-teste' });
+
+    await user.click(await screen.findByRole('button', { name: /Sessão: Modelar banco/ }));
+    const drawer = await screen.findByRole('dialog', { name: 'Editar sessão' });
+    const topicSelect = within(drawer).getByLabelText('Conteúdo (opcional)');
+
+    expect(topicSelect).toHaveValue('t1');
+    expect(within(drawer).queryByText(/carregando…/)).not.toBeInTheDocument();
+    expect(within(drawer).getByText('Conteúdo atual')).toBeInTheDocument();
+  });
+
   it('abre o modal de nova aula pelo botão Nova aula', async () => {
     setup();
     const user = userEvent.setup();
@@ -288,7 +309,10 @@ describe('WeekPage', () => {
 
     await screen.findByRole('heading', { name: /^Semana · / });
     await user.click(screen.getByRole('button', { name: 'Nova aula' }));
-    expect(await screen.findByRole('dialog', { name: 'Nova aula' })).toBeInTheDocument();
+    const dialog = await screen.findByRole('dialog', { name: 'Nova aula' });
     expect(screen.getByRole('button', { name: 'Adicionar aula' })).toBeInTheDocument();
+    await waitFor(() => {
+      expect(within(dialog).getByLabelText('Disciplina')).toHaveFocus();
+    });
   });
 });
