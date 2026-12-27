@@ -14,3 +14,11 @@ dist/
 build/
 .coverage
 htmlcov/
+
+# Frontend web (React + Vite)
+frontend/node_modules/
+frontend/dist/
+frontend/.env
+frontend/.env.local
+frontend/.env.*
+!frontend/.env.example
