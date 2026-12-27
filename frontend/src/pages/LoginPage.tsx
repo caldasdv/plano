@@ -1,11 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CalendarDays, Compass, Lock, TrendingUp } from 'lucide-react';
 import { errorMessage } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
-import { requestGoogleCredential } from '../auth/googleGsi';
+import { renderGoogleSignInButton, requestGoogleCredential } from '../auth/googleGsi';
 import { BrandLockup } from '../components/BrandLogo';
 import { Button } from '../components/ui/Button';
+import { useTheme } from '../theme/ThemeContext';
 
 function GoogleIcon() {
   return (
@@ -61,8 +62,16 @@ export function LoginPage() {
     retry,
   } = useAuth();
   const navigate = useNavigate();
+  const { isDark } = useTheme();
+  const googleBtnRef = useRef<HTMLDivElement>(null);
   const [connecting, setConnecting] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [renderAttempt, setRenderAttempt] = useState(0);
+  const [renderedKey, setRenderedKey] = useState<string | null>(null);
+
+  const googleTheme = isDark ? 'dark' : 'light';
+  const renderKey = `${googleClientId}:${googleTheme}:${renderAttempt}`;
+  const googleButtonReady = Boolean(googleClientId) && renderedKey === renderKey;
 
   useEffect(() => {
     if (user) {
@@ -70,10 +79,67 @@ export function LoginPage() {
     }
   }, [user, navigate]);
 
+  const completeGoogleLogin = useCallback(
+    async (credential: string) => {
+      setAuthError(null);
+      setConnecting(true);
+      try {
+        await loginWithGoogleCredential(credential);
+        navigate('/hoje', { replace: true });
+      } catch (loginError) {
+        setAuthError(errorMessage(loginError));
+      } finally {
+        setConnecting(false);
+      }
+    },
+    [loginWithGoogleCredential, navigate]
+  );
+
+  useEffect(() => {
+    if (!googleClientId || loading) return;
+    const container = googleBtnRef.current;
+    if (!container) return;
+    let cancelled = false;
+    void renderGoogleSignInButton({
+      container,
+      clientId: googleClientId,
+      theme: googleTheme,
+      width: container.clientWidth || 400,
+      onCredential: (credential) => {
+        if (!cancelled) {
+          void completeGoogleLogin(credential);
+        }
+      },
+      onError: (renderError) => {
+        if (!cancelled) {
+          setAuthError(errorMessage(renderError));
+        }
+      },
+    })
+      .then(() => {
+        if (!cancelled) {
+          setRenderedKey(renderKey);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setRenderedKey(null);
+        }
+      });
+    return () => {
+      cancelled = true;
+      container.replaceChildren();
+    };
+  }, [googleClientId, loading, googleTheme, renderKey, completeGoogleLogin]);
+
   async function handleGoogleClick() {
     setAuthError(null);
     if (!googleClientId) {
       setAuthError('Login com Google indisponível: configure VITE_GOOGLE_CLIENT_ID no frontend.');
+      return;
+    }
+    if (typeof window.google?.accounts?.id?.renderButton === 'function') {
+      setRenderAttempt((attempt) => attempt + 1);
       return;
     }
     setConnecting(true);
@@ -206,15 +272,32 @@ export function LoginPage() {
             </div>
           ) : null}
 
-          <button
-            type="button"
-            onClick={() => void handleGoogleClick()}
-            disabled={connecting}
-            className="mt-6 flex h-12 w-full items-center justify-center gap-3 rounded-xl border-[1.5px] border-[var(--border-strong)] bg-[var(--bg-surface)] px-5 text-[15px] font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-hover)] disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            <GoogleIcon />
-            {connecting ? 'Conectando…' : 'Continuar com Google'}
-          </button>
+          {googleClientId ? (
+            <>
+              <div ref={googleBtnRef} className="mt-6 flex min-h-12 w-full justify-center" />
+              {!googleButtonReady ? (
+                <button
+                  type="button"
+                  onClick={() => void handleGoogleClick()}
+                  disabled={connecting}
+                  className="mt-3 flex h-12 w-full items-center justify-center gap-3 rounded-xl border-[1.5px] border-[var(--border-strong)] bg-[var(--bg-surface)] px-5 text-[15px] font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-hover)] disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  <GoogleIcon />
+                  {connecting ? 'Conectando…' : 'Continuar com Google'}
+                </button>
+              ) : null}
+            </>
+          ) : (
+            <button
+              type="button"
+              onClick={() => void handleGoogleClick()}
+              disabled={connecting}
+              className="mt-6 flex h-12 w-full items-center justify-center gap-3 rounded-xl border-[1.5px] border-[var(--border-strong)] bg-[var(--bg-surface)] px-5 text-[15px] font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-hover)] disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              <GoogleIcon />
+              {connecting ? 'Conectando…' : 'Continuar com Google'}
+            </button>
+          )}
 
           <p className="mt-4 flex items-center justify-center gap-2 text-[12.5px] text-[var(--text-secondary)]">
             <Lock size={14} aria-hidden="true" className="flex-none" />

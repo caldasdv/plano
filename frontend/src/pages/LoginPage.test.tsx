@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { installFetchMock } from '../test/fetchMock';
 import {
@@ -245,5 +245,64 @@ describe('LoginPage', () => {
     });
     const meCall = calls.find((call) => call.method === 'GET' && call.path === '/api/v1/me');
     expect(meCall?.headers.authorization).toBe('Bearer novo-token');
+  });
+
+  it('sem VITE_GOOGLE_CLIENT_ID exibe aviso inline ao clicar e mantém zero UI demo/mock', async () => {
+    installFetchMock(baseApiHandler({ health: HEALTH_GOOGLE, user: makeUser() }));
+    renderApp('/login');
+
+    await screen.findByRole('heading', { name: 'Entrar no Plano' });
+    await userEvent.click(screen.getByRole('button', { name: /Continuar com Google/ }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Login com Google indisponível: configure VITE_GOOGLE_CLIENT_ID no frontend.'
+    );
+    expect(screen.getAllByRole('button').map((button) => button.textContent?.trim())).toEqual([
+      'Continuar com Google',
+    ]);
+    expect(screen.queryByText('Estudante Teste')).not.toBeInTheDocument();
+    expect(screen.queryByText('estudante@exemplo.test')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Reconectar sessão local' })).not.toBeInTheDocument();
+  });
+
+  it('com VITE_GOOGLE_CLIENT_ID renderiza o botão oficial e autentica a credencial recebida', async () => {
+    vi.stubEnv('VITE_GOOGLE_CLIENT_ID', 'client-teste');
+    let googleCallback: ((response: { credential?: string }) => void) | undefined;
+    const initialize = vi.fn((config: { callback: (response: { credential?: string }) => void }) => {
+      googleCallback = config.callback;
+    });
+    const renderButton = vi.fn();
+    window.google = {
+      accounts: { id: { initialize, prompt: vi.fn(), renderButton } },
+    } as unknown as typeof window.google;
+
+    const googleUser = makeUser({ name: 'Estudante Google' });
+    const base = baseApiHandler({ health: HEALTH_GOOGLE, user: googleUser, sessions: [] });
+    const { calls } = installFetchMock((request) => base(request));
+    renderApp('/login');
+
+    await screen.findByRole('heading', { name: 'Entrar no Plano' });
+    await waitFor(() => expect(renderButton).toHaveBeenCalled());
+    expect(initialize).toHaveBeenCalledWith(
+      expect.objectContaining({
+        client_id: 'client-teste',
+        auto_select: false,
+        ux_mode: 'popup',
+      })
+    );
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: /Continuar com Google/ })).not.toBeInTheDocument();
+    });
+
+    await act(async () => {
+      googleCallback?.({ credential: 'token-oficial' });
+    });
+
+    expect(
+      await screen.findByRole('heading', { name: /^(Bom dia|Boa tarde|Boa noite)\.$/ })
+    ).toBeInTheDocument();
+    expect(screen.getByText('Estudante Google')).toBeInTheDocument();
+    const meCall = calls.find((call) => call.method === 'GET' && call.path === '/api/v1/me');
+    expect(meCall?.headers.authorization).toBe('Bearer token-oficial');
   });
 });
