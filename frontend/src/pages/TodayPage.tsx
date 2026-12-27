@@ -51,6 +51,7 @@ import {
 } from '../utils/dates';
 import { formatDuration, formatMinutes, formatPercent, percentOf } from '../utils/format';
 import { subjectCssVars } from '../utils/subjectColors';
+import { useTopLayerEscape } from '../utils/useDialogFocus';
 import { cx } from '../utils/cx';
 
 const HOUR_PX = 44;
@@ -118,18 +119,11 @@ export function TodayPage() {
     meeting?: ClassMeeting | null;
   } | null>(null);
 
-  useEffect(() => {
-    if (!heroMenuOpen) return;
-    function handleEscape(event: KeyboardEvent) {
-      if (event.key !== 'Escape') return;
-      event.preventDefault();
-      setHeroMenuOpen(false);
-      setConfirmDeleteId(null);
-      heroMenuTriggerRef.current?.focus();
-    }
-    document.addEventListener('keydown', handleEscape);
-    return () => document.removeEventListener('keydown', handleEscape);
-  }, [heroMenuOpen]);
+  useTopLayerEscape(heroMenuOpen, () => {
+    setHeroMenuOpen(false);
+    setConfirmDeleteId(null);
+    heroMenuTriggerRef.current?.focus();
+  });
 
   const todaySessions = sessions.filter((session) => session.study_date === todayISO);
   const plannedMinutesToday = todaySessions.reduce((total, session) => total + session.duration, 0);

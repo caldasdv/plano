@@ -75,6 +75,59 @@ describe('AppShell', () => {
     expect(trigger).toHaveFocus();
   });
 
+  it('fecha apenas o CommandPalette com Escape quando aberto sobre o SessionDrawer', async () => {
+    installFetchMock(baseApiHandler({ user: makeUser() }));
+    const user = userEvent.setup();
+    renderApp('/hoje', { token: 'token-teste' });
+
+    await screen.findByRole('heading', { name: /^(Bom dia|Boa tarde|Boa noite)\.$/ });
+    await user.click(screen.getAllByRole('button', { name: 'Nova sessão' })[0]);
+    const drawer = await screen.findByRole('dialog', { name: 'Nova sessão' });
+    expect(drawer).toBeInTheDocument();
+
+    const subjectInput = screen.getByLabelText('Assunto');
+    await user.type(subjectInput, 'Revisar cálculo');
+    expect(subjectInput).toHaveFocus();
+
+    await user.keyboard('{Control>}k{/Control}');
+    expect(await screen.findByRole('dialog', { name: 'Busca global' })).toBeInTheDocument();
+
+    await user.keyboard('{Escape}');
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'Busca global' })).not.toBeInTheDocument();
+    });
+    expect(screen.getByRole('dialog', { name: 'Nova sessão' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Assunto')).toHaveValue('Revisar cálculo');
+    expect(screen.getByLabelText('Assunto')).toHaveFocus();
+  });
+
+  it('mantém o menu de período aberto quando Escape fecha apenas o CommandPalette', async () => {
+    installFetchMock(baseApiHandler({ user: makeUser() }));
+    const user = userEvent.setup();
+    renderApp('/hoje', { token: 'token-teste' });
+
+    await screen.findByRole('heading', { name: /^(Bom dia|Boa tarde|Boa noite)\.$/ });
+    const trigger = screen.getByRole('button', { name: 'Selecionar período acadêmico' });
+    await user.click(trigger);
+    expect(screen.getByRole('menu', { name: 'Períodos acadêmicos' })).toBeInTheDocument();
+
+    await user.keyboard('{Control>}k{/Control}');
+    expect(await screen.findByRole('dialog', { name: 'Busca global' })).toBeInTheDocument();
+
+    await user.keyboard('{Escape}');
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'Busca global' })).not.toBeInTheDocument();
+    });
+    expect(screen.getByRole('menu', { name: 'Períodos acadêmicos' })).toBeInTheDocument();
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('menu', { name: 'Períodos acadêmicos' })).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
+  });
+
   it('faz logout limpando o token e volta para o login', async () => {
     installFetchMock(baseApiHandler({ user: makeUser() }));
     renderApp('/hoje', { token: 'token-teste' });

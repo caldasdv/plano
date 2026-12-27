@@ -22,6 +22,7 @@ import type { AcademicPeriod, StudySession } from '../api/types';
 import { useAuth } from '../auth/AuthContext';
 import { useTheme } from '../theme/ThemeContext';
 import { formatDateBR } from '../utils/dates';
+import { useTopLayerEscape } from '../utils/useDialogFocus';
 import { cx } from '../utils/cx';
 import { BrandLockup } from './BrandLogo';
 import { CommandPalette } from './CommandPalette';
@@ -95,17 +96,10 @@ export function AppShell() {
     return () => window.removeEventListener('keydown', handleShortcut);
   }, []);
 
-  useEffect(() => {
-    if (!periodOpen) return;
-    function handleEscape(event: KeyboardEvent) {
-      if (event.key !== 'Escape') return;
-      event.preventDefault();
-      setPeriodOpen(false);
-      periodTriggerRef.current?.focus();
-    }
-    document.addEventListener('keydown', handleEscape);
-    return () => document.removeEventListener('keydown', handleEscape);
-  }, [periodOpen]);
+  useTopLayerEscape(periodOpen, () => {
+    setPeriodOpen(false);
+    periodTriggerRef.current?.focus();
+  });
 
   function openSessionDrawer(
     preset?: SessionPreset,
