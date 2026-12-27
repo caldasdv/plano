@@ -1,10 +1,11 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { errorMessage } from '../api/client';
 import { meApi } from '../api/endpoints';
 import { useAuth } from '../auth/AuthContext';
 import { minutesToHours } from '../utils/format';
+import { useTopLayerEscape } from '../utils/useDialogFocus';
 import { Button } from './ui/Button';
 import { Input } from './ui/Input';
 import { useToast } from './Toast';
@@ -22,13 +23,7 @@ export function WeeklyGoalPopover({ currentMinutes, onClose }: WeeklyGoalPopover
   const { showToast } = useToast();
   const queryClient = useQueryClient();
 
-  useEffect(() => {
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') onClose();
-    }
-    document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [onClose]);
+  useTopLayerEscape(true, onClose);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

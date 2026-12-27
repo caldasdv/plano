@@ -201,6 +201,31 @@ describe('TodayPage', () => {
     expect(trigger).toHaveFocus();
   });
 
+  it('mantém o popover de meta aberto quando Escape fecha apenas o CommandPalette', async () => {
+    setup();
+    const user = userEvent.setup();
+    renderApp('/hoje', { token: 'token-teste' });
+
+    await screen.findByRole('heading', { name: 'Minha semana' });
+    await user.click(screen.getByRole('button', { name: 'Editar meta semanal' }));
+    expect(screen.getByRole('dialog', { name: 'Editar meta semanal' })).toBeInTheDocument();
+
+    await user.keyboard('{Control>}k{/Control}');
+    expect(await screen.findByRole('dialog', { name: 'Busca global' })).toBeInTheDocument();
+
+    await user.keyboard('{Escape}');
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'Busca global' })).not.toBeInTheDocument();
+    });
+    expect(screen.getByRole('dialog', { name: 'Editar meta semanal' })).toBeInTheDocument();
+
+    await user.keyboard('{Escape}');
+    expect(
+      screen.queryByRole('dialog', { name: 'Editar meta semanal' })
+    ).not.toBeInTheDocument();
+  });
+
   it('exibe estado vazio honesto quando não há sessões hoje', async () => {
     const now = new Date();
     const base = baseApiHandler({

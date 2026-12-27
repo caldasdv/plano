@@ -1,6 +1,6 @@
 # Arquitetura do Plano
 
-Documento da arquitetura atual após o desacoplamento do núcleo Python em relação ao Streamlit. O objetivo é manter as regras de negócio independentes da interface para permitir a API HTTP (implementada em `src/api/`) e um novo front em React/JS sem reescrever domínio, services ou persistência.
+Documento da arquitetura atual após o desacoplamento do núcleo Python em relação ao Streamlit. O objetivo é manter as regras de negócio independentes da interface para permitir a API HTTP (implementada em `src/api/`) e o frontend web (implementado em `frontend/` com React, Vite e TypeScript) sem reescrever domínio, services ou persistência.
 
 ## Visão em camadas
 
@@ -9,6 +9,7 @@ Documento da arquitetura atual após o desacoplamento do núcleo Python em rela�
 | Apresentação                                                 |
 | Streamlit: app.py, src/app.py (legado), app_pages/, src/ui/  |
 | API HTTP: src/api/ (FastAPI + Pydantic v2)                   |
+| Frontend web: frontend/ (React + Vite + TypeScript)          |
 +------------------------------+-------------------------------+
                                | chama ApplicationServices
 +------------------------------v-------------------------------+
@@ -30,7 +31,7 @@ Documento da arquitetura atual após o desacoplamento do núcleo Python em rela�
 +--------------------------------------------------------------+
 ```
 
-A apresentação tem duas entradas sobre o mesmo núcleo: a UI Streamlit e a API HTTP em `src/api/`. A API pode importar `src/config`, `src/database`, `src/domain` e `src/services`, mas nunca `streamlit` nem `src/ui`; as regras de negócio continuam nos services e no domínio, não nos handlers HTTP.
+A apresentação tem três entradas sobre o mesmo núcleo: a UI Streamlit, a API HTTP em `src/api/` e o frontend web em `frontend/`, que consome a API via `/api/v1/*`. A API pode importar `src/config`, `src/database`, `src/domain` e `src/services`, mas nunca `streamlit` nem `src/ui`; as regras de negócio continuam nos services e no domínio, não nos handlers HTTP. O frontend web não acessa banco nem serviços Python: comunica-se apenas com a API HTTP, mantendo o Streamlit como fallback durante a transição.
 
 O núcleo Python é composto por `src/config/`, `src/database/`, `src/domain/`, `src/repositories/` e `src/services/`. Nenhum módulo dessas pastas faz `import streamlit` no topo. A única leitura dependente do Streamlit no núcleo é lazy: `src/config/settings.py::_load_streamlit_secrets()` tenta importar `streamlit` dentro de `try/except Exception` apenas quando `get_settings()` é chamado, caindo para variáveis de ambiente do processo quando o Streamlit ou os Secrets não estão disponíveis. `src/config/settings.py` não chama `load_dotenv`: ele lê apenas `os.getenv` do processo. O arquivo `.env` é carregado pela camada de apresentação em `src/ui/app_shell.py`, pela API em `src/api/app.py` e pelo script `scripts/seed_sample_account.py` antes de chamar o núcleo.
 
@@ -90,12 +91,24 @@ src/ui/
   components/                   componentes visuais (agenda, gráficos, sessão etc.)
   sections/                     blocos de tela (períodos, cartões de disciplina,
                                 metas, notas)
+frontend/                       frontend web (React + Vite + TypeScript + Tailwind +
+                                TanStack Query) consumindo /api/v1/*
+  src/api/                      client HTTP, endpoints, queries e tipos da API
+  src/auth/                     contexto de autenticação Google/local e GSI
+  src/components/               shell, busca global, modais, popovers e UI base
+  src/pages/                    telas Hoje, Semana, Progresso, Disciplinas e Login
+  src/styles/                   tokens e estilos globais
+  src/theme/                    alternância de tema claro/escuro
+  src/utils/                    datas, formatação, agenda, foco/Escape em camadas
+  src/test/                     mocks de fetch e utilitários de teste (Vitest)
+  package.json                  scripts dev, build, lint, typecheck e test
 scripts/seed_sample_account.py  carga/remoção manual de semestre de exemplo no Atlas
 assets/                         identidade visual
 tests/unit/                     testes de domínio, services, repositórios, gráficos,
                                 AppTest e isolamento do núcleo
 docs/                           STATUS.md e ARQUITETURA.md
-.github/workflows/ci.yml        lint, compileall, checagem de isolamento e pytest
+.github/workflows/ci.yml        jobs test (lint, compileall, isolamento, pytest) e
+                                frontend (npm ci, lint, typecheck, Vitest, build)
 ```
 
 ## Fronteira entre núcleo e apresentação
@@ -105,17 +118,19 @@ docs/                           STATUS.md e ARQUITETURA.md
 - **Núcleo Python:** `src/config`, `src/database`, `src/domain`, `src/repositories`, `src/services`. Recebe dados primitivos/dicionários, valida através do domínio, coordena casos de uso e persiste via repositórios. Deve poder ser importado e testado sem Streamlit instalado; a checagem de CI garante `'streamlit' not in sys.modules` depois de importar `settings`, `connection`, `local_seed`, `container` e `src.api.app`.
 - **Apresentação Streamlit:** `app.py`, `src/app.py`, `app_pages/`, `src/ui/`. Cuida de layout, navegação, estado de sessão do Streamlit, diálogos, upload de feedback visual, autenticação OIDC do Streamlit e coleta de identidade (`get_current_identity`). Páginas não acessam coleções do MongoDB diretamente; chamam `ApplicationServices`.
 - **API HTTP:** `src/api/`. Rotas sincronas (`def`) sobre `ApplicationServices` para rodarem no threadpool sem bloquear o event loop do FastAPI. Injeta o usuário via identidade Google (Bearer ID token validado com `GOOGLE_CLIENT_ID`) ou local (`X-Local-Profile: demo|empty` com `PLANO_LOCAL_MODE`/`PLANO_LOCAL_AUTH`). Mapeia exceções de domínio em `errors.py`: `EntityNotFoundError` → 404, `DuplicateSubjectError` e `DuplicateAcademicPeriodError` → 409, `ValueError` → 400; o handler de `SessionConflictError` → 409 está registrado para uso futuro, mas atualmente `SessionService` e `ClassMeetingService` lançam `ValueError` em conflitos, retornando `400`. Fecha o cache de conexão no shutdown com `get_database.clear()`. CORS vem de `CORS_ORIGINS`, que falha no startup com `ValueError` se contiver `"*"` (allow_credentials habilitado).
+- **Frontend web:** `frontend/`. Aplicação React + Vite + TypeScript com Tailwind e TanStack Query que consome `/api/v1/*` via HTTP e autentica com ID token Google (GSI) ou modo local da API. Cuida de layout, rotas (`/hoje`, `/semana`, `/progresso`, `/disciplinas`, `/login`), cache de dados, tema escuro e interações acessíveis (foco e pilha LIFO de Escape entre camadas sobrepostas). Não duplica regras de negócio nem acessa MongoDB; variáveis `VITE_*` ficam em `.env`/`.env.*` locais ignorados pelo git, com `.env.example` versionado. O Streamlit permanece como fallback durante a transição.
 - **Configuração e segredos:** o núcleo lê apenas o ambiente do processo via `os.getenv` (não chama `load_dotenv`; o `.env` é carregado por `src/ui/app_shell.py`, `src/api/app.py` e `scripts/seed_sample_account.py`) e, quando rodando dentro do Streamlit, usa os Secrets via helper lazy. Em produção Streamlit Community Cloud, `requirements.txt` continua sendo a fonte de runtime; para desenvolvimento/empacotamento, `pyproject.toml` separa `dependencies` do núcleo dos extras `streamlit`, `api` e `dev`.
 
 Direção permitida:
 
 ```text
+frontend/                      --HTTP-->  src/api/
 app_pages/ e src/ui/  --->  src/services/  --->  src/domain/
 src/api/             --->         |                  |
                                   +--->  src/repositories/  --->  src/database/
 ```
 
-Direções proibidas: `src/services` importando `src/ui`/Streamlit; `src/repositories` ou `src/domain` importando Streamlit ou UI; `src/api` importando Streamlit ou `src/ui`; páginas Streamlit acessando `pymongo`/coleções diretamente.
+Direções proibidas: `src/services` importando `src/ui`/Streamlit; `src/repositories` ou `src/domain` importando Streamlit ou UI; `src/api` importando Streamlit ou `src/ui`; páginas Streamlit acessando `pymongo`/coleções diretamente; `frontend/` acessando banco, services Python ou Streamlit diretamente.
 
 ## API HTTP (FastAPI)
 
@@ -135,12 +150,13 @@ PLANO_LOCAL_MODE=true .venv/bin/python -m uvicorn src.api.app:app --reload
 # Swagger: http://127.0.0.1:8000/docs
 ```
 
-## Próxima fase recomendada: front React/JS e ampliação de contratos
+## Frontend web e próximos passos
 
-A camada de API HTTP já cobre os casos de uso atuais do núcleo com autenticação Google/local e testes com `TestClient`/`mongomock`. O que ainda falta:
+O frontend web em React + Vite + TypeScript + Tailwind + TanStack Query já está implementado em `frontend/`, consome `/api/v1/*` e cobre as telas atuais (`Hoje`, `Semana`, `Progresso`, `Disciplinas`) além do login Google/local, sem duplicar regras de negócio no cliente. O Streamlit segue disponível como fallback durante a transição. O frontend tem lint, typecheck, testes com Vitest e build validados no job `frontend` do CI.
 
-1. **Contratos das operações ausentes no núcleo:** `update`/`delete` de tópicos e avaliações, `delete` de disciplinas e `update` de períodos acadêmicos dependem primeiro de novos métodos em `src/services`/`src/repositories`; depois podem ganhar rotas sem duplicar regras no handler.
+A camada de API HTTP cobre os casos de uso atuais do núcleo com autenticação Google/local e testes com `TestClient`/`mongomock`. O que ainda falta:
+
+1. **Contratos das operações ausentes no núcleo:** `update`/`delete` de tópicos e avaliações, `delete`/arquivamento de disciplinas e `update` de períodos acadêmicos dependem primeiro de novos métodos em `src/services`/`src/repositories`; depois podem ganhar rotas na API e, em seguida, edição/exclusão nas telas do frontend sem duplicar regras no handler nem no cliente.
 2. **Paginação e filtros:** listagens de períodos, disciplinas, tópicos, sessões e avaliações ainda retornam todos os documentos; adicionar `skip`/`limit` e filtros antes de volume maior.
 3. **Sessão própria da API (opcional):** hoje a API aceita Bearer ID token do Google validado a cada requisição ou perfil local; emissão/renovação de sessão própria (refresh token) e papéis/permissões ficam para uma fase posterior.
-4. **Novo front em React/JS:** consumir a API via HTTP, mantendo o Streamlit como fallback durante a transição. Telas atuais (`Hoje`, `Semana`, `Progresso`, `Disciplinas`) podem ser recriadas chamando os mesmos casos de uso; nenhuma regra de negócio precisa ser duplicada no cliente.
-5. **Observabilidade e testes de integração:** ampliar os testes de API para MongoDB real em CI quando houver serviço disponível, além dos testes unitários com mongomock já existentes.
+4. **Observabilidade e testes de integração:** ampliar os testes de API para MongoDB real em CI quando houver serviço disponível, além dos testes unitários com mongomock já existentes, e avaliar testes end-to-end do frontend em navegador real.
