@@ -11,19 +11,13 @@ Sem `--apply`, apenas mostra o que seria feito.
 from __future__ import annotations
 
 import argparse
-from pathlib import Path
 import sys
+from pathlib import Path
 
 PROJECT_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_DIR))
 
-from dotenv import load_dotenv
-from pymongo import MongoClient
-from pymongo.server_api import ServerApi
-
-from src.config.settings import get_settings
-from src.database.indexes import ensure_indexes
-from src.database.sample_seed import SAMPLE_KEY, seed_sample_semester
+from src.database.sample_seed import SAMPLE_KEY  # noqa: E402
 
 COLLECTIONS = (
     "study_sessions",
@@ -41,6 +35,14 @@ def _sample_counts(database, user_id) -> dict[str, int]:
 
 
 def main() -> int:
+    from dotenv import load_dotenv
+    from pymongo import MongoClient
+    from pymongo.server_api import ServerApi
+
+    from src.config.settings import get_settings
+    from src.database.indexes import ensure_indexes
+    from src.database.sample_seed import seed_sample_semester
+
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--email", required=True, help="e-mail da conta Google no app")
     parser.add_argument("--remove", action="store_true", help="remove o semestre de exemplo")
@@ -49,7 +51,9 @@ def main() -> int:
 
     load_dotenv(PROJECT_DIR / ".env")
     settings = get_settings()
-    client = MongoClient(settings.mongodb_uri, server_api=ServerApi("1"), serverSelectionTimeoutMS=5000)
+    client = MongoClient(
+        settings.mongodb_uri, server_api=ServerApi("1"), serverSelectionTimeoutMS=5000
+    )
     client.admin.command("ping")
     database = client[settings.database_name]
     print(f"Banco: {settings.database_name}")

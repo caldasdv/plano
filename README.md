@@ -12,6 +12,11 @@ Organize o semestre, transforme conteúdos em próximos passos e ajuste seu ritm
 
 </div>
 
+## Documentação
+
+- [Status do projeto](docs/STATUS.md): o que existe por domínio (backend, UI e pendências), débitos técnicos e inventário das branches remotas.
+- [Arquitetura](docs/ARQUITETURA.md): camadas, fronteira entre núcleo Python e apresentação e caminho recomendado para API HTTP + front React/JS.
+
 ## O produto
 
 O Plano é um planejador acadêmico para estudantes:
@@ -72,6 +77,14 @@ python -m pip install -r requirements.txt
 PLANO_LOCAL_MODE=true python -m streamlit run app.py
 ```
 
+Com `uv`:
+
+```bash
+uv venv .venv
+uv pip install --python .venv/bin/python -e ".[streamlit,dev]"
+PLANO_LOCAL_MODE=true .venv/bin/python -m streamlit run app.py
+```
+
 No Windows PowerShell:
 
 ```powershell
@@ -91,7 +104,15 @@ python -m pip install -r requirements.txt
 python -m streamlit run app.py
 ```
 
-Configure `.streamlit/secrets.toml` a partir de [`.streamlit/secrets.toml.example`](.streamlit/secrets.toml.example), com MongoDB Atlas e Google OIDC. Nunca versione Secrets ou `.env`.
+Com `uv` (instalação editável com os extras de runtime e desenvolvimento):
+
+```bash
+uv venv .venv
+uv pip install --python .venv/bin/python -e ".[streamlit,dev]"
+.venv/bin/python -m streamlit run app.py
+```
+
+Configure `.streamlit/secrets.toml` a partir de [`.streamlit/secrets.toml.example`](.streamlit/secrets.toml.example), com MongoDB Atlas e Google OIDC. Para rodar localmente sem Secrets do Streamlit, copie [`.env.example`](.env.example) para `.env` e defina `MONGODB_URI`, `MONGODB_DATABASE` e `PLANO_LOCAL_MODE`. Nunca versione Secrets ou `.env`.
 
 Para ver dados numa conta vazia, entre no app uma vez com o Google e carregue um semestre de exemplo a partir da raiz do repositório. Sem `--apply` o script só simula, e `--remove --apply` apaga o que ele criou.
 
@@ -109,6 +130,29 @@ Ative somente com `PLANO_LOCAL_MODE=true`:
 - dados descartados ao encerrar o processo;
 - mesmos services e repositories do ambiente real.
 
+### Local com MongoDB real via Docker
+
+Para rodar sem Google OIDC e com persistência em um MongoDB 7 local, suba o container e inicie o app com login local:
+
+```bash
+docker compose up -d
+MONGODB_URI=mongodb://127.0.0.1:27017 \
+MONGODB_DATABASE=plano_estudos_local \
+PLANO_LOCAL_MODE=false \
+PLANO_LOCAL_AUTH=true \
+.venv/bin/python -m streamlit run app.py
+```
+
+O `docker-compose.yml` expõe o MongoDB apenas em `127.0.0.1:27017` e mantém os dados no volume `plano_mongo_data`. Com `PLANO_LOCAL_AUTH=true`, o login local é persistente no MongoDB configurado, funciona sem Google OIDC e não faz auto-seed de dados de exemplo; a entrada usa a conta local `local@plano.test`. Sem `PLANO_LOCAL_MODE` nem `PLANO_LOCAL_AUTH`, o Google OIDC continua obrigatório.
+
+Para popular dados de exemplo no MongoDB real depois de entrar uma vez com a conta local:
+
+```bash
+python scripts/seed_sample_account.py --email local@plano.test --apply
+```
+
+> O `docker-compose.yml` sobe MongoDB sem autenticação e vinculado apenas a `127.0.0.1`; use exclusivamente em desenvolvimento local.
+
 ## Arquitetura
 
 ```text
@@ -117,20 +161,26 @@ Streamlit UI / Pages → Application Services → Domain + Repository contracts 
 
 O projeto é um monólito modular. As páginas não acessam o banco diretamente; regras ficam fora do Streamlit e podem ser testadas sem iniciar a aplicação.
 
+O núcleo Python (`src/config`, `src/database`, `src/domain`, `src/repositories` e `src/services`) não importa Streamlit no topo: a leitura de Secrets é lazy em `src/config/settings.py`, a conexão usa cache thread-safe com `get_database.clear()` em `src/database/connection.py` e o seed local vive em `src/database/local_seed.py`. A camada de apresentação (`app.py`, `app_pages/` e `src/ui/`) continua responsável por telas, navegação e autenticação OIDC. Detalhes em [docs/ARQUITETURA.md](docs/ARQUITETURA.md).
+
 | Camada | Responsabilidade |
 |---|---|
 | `app_pages/` e `src/ui/` | telas, navegação, componentes e feedback |
 | `src/services/` | casos de uso e coordenação |
 | `src/domain/` | validações, estados e regras puras |
 | `src/repositories/` | contratos e adapters de persistência |
-| `src/database/` | conexão, índices e modo local |
+| `src/database/` | conexão, índices, seed local e seed de exemplo |
+| `src/config/` | configuração, Secrets lazy e modo local |
 
 ## Estrutura
 
 ```text
-app.py                     entrypoint
+app.py                     entrypoint principal do Streamlit
+src/app.py                 entrypoint legado mantido para deploys antigos (ver docs/STATUS.md)
 app_pages/                 as quatro telas: overview (Hoje), weekly, progress, subjects
-src/ui/                    shell, navegação, barra lateral, estilos e feedback
+src/config/                settings (Secrets lazy + ambiente) e runtime (modo local)
+src/database/              conexão, índices, local_seed e sample_seed
+src/ui/                    shell, navegação, barra lateral, autenticação OIDC, estilos e feedback
 src/ui/components/         componentes visuais (agenda, balões, diálogo de sessão, gráficos)
 src/ui/sections/           blocos de tela (períodos, cartões de disciplina, metas, notas)
 src/ui/forms.py            formulários compartilhados entre pop-ups e assistente
@@ -140,42 +190,48 @@ src/ui/dialog_state.py     garante um pop-up aberto por vez
 src/services/              casos de uso
 src/domain/                regras testáveis
 src/repositories/          interfaces e MongoDB
-src/database/              conexão, índices e dados de exemplo
 scripts/                   seed de conta de exemplo
-tests/                     testes unitários e de interface (AppTest)
+tests/                     testes unitários, AppTest e isolamento do núcleo
+docs/                      STATUS.md e ARQUITETURA.md
+.github/workflows/ci.yml   lint, compileall, isolamento e testes
+.env.example               modelo de variáveis de ambiente sem segredos
 assets/                    identidade visual
 ```
 
 ## Testar
 
+Instale as dependências de desenvolvimento com `python -m pip install -e ".[streamlit,dev]"` (ou `uv pip install --python .venv/bin/python -e ".[streamlit,dev]"`). Os mesmos comandos rodam no CI (`.github/workflows/ci.yml`) com Python 3.12:
+
 ```bash
+ruff check .
+python -m compileall -q app.py app_pages src scripts tests
+python -c "import sys, src.config.settings, src.database.connection, src.database.local_seed, src.services.container; assert 'streamlit' not in sys.modules"
 python -m pytest -q
-python -m compileall -q app.py app_pages src tests
-python -m pip check
 ```
 
-Os testes não exigem Google, Secrets ou Atlas. Os testes de interface usam `streamlit.testing.v1.AppTest` no modo local e cobrem a navegação, os pop-ups, o assistente e as boas-vindas.
+Os testes não exigem Google, Secrets ou Atlas. Os testes de interface usam `streamlit.testing.v1.AppTest` no modo local e cobrem a navegação, os pop-ups, o assistente e as boas-vindas. `tests/unit/test_core_decoupling.py` cobre o isolamento do núcleo sem Streamlit, a leitura de settings e o cache/clear do banco local.
 
 ## Branches
 
+Estado verificado na base `origin/main` = `80083fe` (detalhes e commits exatos em [docs/STATUS.md](docs/STATUS.md)):
+
 ```text
-main                  produção
-dev                   integração de desenvolvimento
-feature/*             funcionalidades em revisão
-local-demo            clone executável sem infraestrutura externa
+main                  produção e fonte de verdade
+dev                   branch legada de integração; está 17 commits atrás de main e sem commits exclusivos
+local-demo            clone executável sem infraestrutura externa; falta sincronizar com main
 ```
 
-Fluxo recomendado:
+Fluxo recomendado para novas mudanças:
 
 ```bash
-git switch dev
-git pull --ff-only origin dev
+git switch main
+git pull --ff-only origin main
 git switch -c feature/nome-da-mudanca
 # implementar e testar
 git push -u origin feature/nome-da-mudanca
 ```
 
-`main` só recebe alterações após revisão e autorização de merge. Depois de cada merge na `main`, a `local-demo` é atualizada por um PR `main → local-demo`.
+`main` só recebe alterações após revisão e autorização de merge. Antes de reutilizar `dev`, sincronize-a com `main`; depois de cada merge na `main`, a `local-demo` é atualizada por um PR `main → local-demo`. As branches antigas já integradas à `main` foram removidas do remoto; restam apenas `main`, `dev` e `local-demo`.
 
 ## Segurança
 

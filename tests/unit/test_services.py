@@ -91,9 +91,7 @@ class FakeSubjectRepository:
 
     def list_without_period(self, user_id):
         return [
-            subject
-            for subject in self.list_by_user(user_id)
-            if "academic_period_id" not in subject
+            subject for subject in self.list_by_user(user_id) if "academic_period_id" not in subject
         ]
 
     def find_legacy_owned(self, user_id, subject_id):
@@ -114,19 +112,11 @@ class FakeSubjectRepository:
         self.normalized_names.add((academic_period_id, normalized_name))
         return "subject-id"
 
-    def assign_legacy_to_period(
-        self, user_id, subject_id, academic_period_id, normalized_name
-    ):
-        self.assigned.append(
-            (user_id, subject_id, academic_period_id, normalized_name)
-        )
+    def assign_legacy_to_period(self, user_id, subject_id, academic_period_id, normalized_name):
+        self.assigned.append((user_id, subject_id, academic_period_id, normalized_name))
 
-    def update(
-        self, user_id, subject_id, academic_period_id, name, normalized_name, color
-    ):
-        self.updated.append(
-            (user_id, subject_id, academic_period_id, name, normalized_name, color)
-        )
+    def update(self, user_id, subject_id, academic_period_id, name, normalized_name, color):
+        self.updated.append((user_id, subject_id, academic_period_id, name, normalized_name, color))
 
 
 class FakeAcademicPeriodRepository:
@@ -143,9 +133,7 @@ class FakeTopicRepository:
 
 
 def build_subject_service(repository=None):
-    return SubjectService(
-        repository or FakeSubjectRepository(), FakeAcademicPeriodRepository()
-    )
+    return SubjectService(repository or FakeSubjectRepository(), FakeAcademicPeriodRepository())
 
 
 def test_session_service_creates_normalized_session():
@@ -173,9 +161,7 @@ def test_session_service_creates_normalized_session():
 
 def test_session_service_links_owned_topic():
     repository = FakeSessionRepository()
-    service = SessionService(
-        repository, FakeSubjectRepository(), FakeTopicRepository(["topic-id"])
-    )
+    service = SessionService(repository, FakeSubjectRepository(), FakeTopicRepository(["topic-id"]))
 
     service.create(
         user_id="user-id",
@@ -234,7 +220,9 @@ def test_session_service_rejects_conflicting_session():
 
 
 def test_session_service_updates_own_session_without_self_conflict():
-    repository = FakeSessionRepository([{"_id": "session-id", "study_time": "14:00", "duration": 60}])
+    repository = FakeSessionRepository(
+        [{"_id": "session-id", "study_time": "14:00", "duration": 60}]
+    )
     service = SessionService(repository, FakeSubjectRepository())
 
     service.update(
@@ -309,29 +297,21 @@ def test_subject_service_updates_owned_subject():
 
 def test_subject_service_requires_active_owned_period():
     with pytest.raises(ValueError, match="período acadêmico ativo"):
-        build_subject_service().create(
-            "user-id", "another-period", "IHC", "#5E6AD2"
-        )
+        build_subject_service().create("user-id", "another-period", "IHC", "#5E6AD2")
 
 
 def test_subject_service_assigns_legacy_subject_to_active_period():
     repository = FakeSubjectRepository()
     repository.legacy_names = ["  Interação   Humano-Computador "]
 
-    build_subject_service(repository).assign_legacy_to_period(
-        "user-id", 0, "period-id"
-    )
+    build_subject_service(repository).assign_legacy_to_period("user-id", 0, "period-id")
 
-    assert repository.assigned == [
-        ("user-id", 0, "period-id", "interação humano-computador")
-    ]
+    assert repository.assigned == [("user-id", 0, "period-id", "interação humano-computador")]
 
 
 def test_subject_service_rejects_missing_or_already_assigned_legacy_subject():
     with pytest.raises(ValueError, match="não foi encontrada"):
-        build_subject_service().assign_legacy_to_period(
-            "user-id", "foreign-subject", "period-id"
-        )
+        build_subject_service().assign_legacy_to_period("user-id", "foreign-subject", "period-id")
 
 
 def test_subject_service_rejects_inactive_destination_period():
@@ -339,9 +319,7 @@ def test_subject_service_rejects_inactive_destination_period():
     repository.legacy_names = ["IHC"]
 
     with pytest.raises(ValueError, match="período acadêmico ativo"):
-        build_subject_service(repository).assign_legacy_to_period(
-            "user-id", 0, "archived-period"
-        )
+        build_subject_service(repository).assign_legacy_to_period("user-id", 0, "archived-period")
 
 
 def test_subject_service_rejects_duplicate_name_in_destination_period():
@@ -350,9 +328,7 @@ def test_subject_service_rejects_duplicate_name_in_destination_period():
     repository.normalized_names.add(("period-id", "ihc"))
 
     with pytest.raises(ValueError, match="já possui"):
-        build_subject_service(repository).assign_legacy_to_period(
-            "user-id", 0, "period-id"
-        )
+        build_subject_service(repository).assign_legacy_to_period("user-id", 0, "period-id")
 
     assert repository.assigned == []
 
@@ -401,9 +377,7 @@ def test_session_service_forwards_requested_date_range():
     repository = FakeSessionRepository()
     service = SessionService(repository, FakeSubjectRepository())
 
-    service.list_for_user(
-        "user-id", [], start_date=date(2026, 8, 24), end_date=date(2026, 8, 30)
-    )
+    service.list_for_user("user-id", [], start_date=date(2026, 8, 24), end_date=date(2026, 8, 30))
 
     assert repository.list_range == (
         "user-id",

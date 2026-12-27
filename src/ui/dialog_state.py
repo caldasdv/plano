@@ -11,7 +11,6 @@ from typing import Any
 
 import streamlit as st
 
-
 SESSION_DIALOG = "plan_session_dialog"
 PERIODS_DIALOG = "plan_periods_dialog"
 SUBJECT_DIALOG = "plan_subject_dialog"

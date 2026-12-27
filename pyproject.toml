@@ -1,8 +1,47 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
 [project]
 name = "plano-estudos"
 version = "0.1.0"
+description = "Planejador acadêmico para organizar períodos, disciplinas, aulas, conteúdos, sessões e avaliações."
+readme = "README.md"
 requires-python = ">=3.11,<3.15"
+dependencies = [
+    "pymongo>=4.9,<5",
+    "dnspython>=2.6,<3",
+    "python-dotenv>=1.0,<2",
+    "mongomock>=4.2,<5",
+]
+
+[project.optional-dependencies]
+streamlit = [
+    "streamlit[auth]>=1.57,<2",
+    "plotly>=5.0,<8",
+]
+dev = [
+    "pytest>=8,<9",
+    "ruff>=0.9,<1",
+]
+
+[tool.setuptools.packages.find]
+include = ["src*", "app_pages*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.ruff.lint.per-file-ignores]
+# HTML/CSS/JS embutidos em strings multilinha preservam a formatação original.
+"src/ui/styles.py" = ["E501"]
+"src/ui/auth.py" = ["E501"]
+"src/ui/components/coach_marks.py" = ["E501"]
+"src/ui/components/study_agenda.py" = ["E501"]

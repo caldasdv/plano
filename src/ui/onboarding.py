@@ -25,7 +25,6 @@ from src.ui.feedback import show_action_error
 from src.ui.navigation import PROGRESS, SUBJECTS, TODAY, WEEK
 from src.ui.setup_wizard import WIZARD_STEPS, open_setup_wizard, render_setup_wizard
 
-
 _AUTO_OPENED_KEY = "plan_tour_auto_opened"
 _PENDING_COMPLETION_KEY = "plan_tour_pending_completion"
 COACH_STATE_KEY = "plan_coach_run"
@@ -307,11 +306,7 @@ def render_first_steps(services: ApplicationServices, user: dict, subjects: list
         heading_column.subheader("Primeiros passos", anchor=False)
         count_column.markdown(f"**{done_count} de {len(steps)}** feitos")
         st.progress(done_count / len(steps))
-        st.markdown(
-            "  \n".join(
-                f"{'✓' if step.done else '○'} {step.label}" for step in steps
-            )
-        )
+        st.markdown("  \n".join(f"{'✓' if step.done else '○'} {step.label}" for step in steps))
         _render_next_step_action(upcoming, done_count)
     return True
 
@@ -326,9 +321,7 @@ def _render_next_step_action(step: OnboardingStep, done_count: int) -> None:
             on_click=open_setup_wizard,
         )
     else:
-        st.caption(
-            "Quando terminar de estudar, use **Concluir** no cartão da sessão, logo abaixo."
-        )
+        st.caption("Quando terminar de estudar, use **Concluir** no cartão da sessão, logo abaixo.")
 
 
 def render_subjects_next_step(

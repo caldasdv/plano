@@ -8,8 +8,7 @@ import streamlit as st
 
 from src.services.container import ApplicationServices, get_application_services
 from src.ui.auth import get_current_identity
-from src.ui.feedback import logger
-from src.ui.feedback import show_action_error
+from src.ui.feedback import logger, show_action_error
 
 
 def load_page_context() -> tuple[ApplicationServices, dict, list[dict]]:

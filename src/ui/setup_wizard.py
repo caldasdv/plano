@@ -19,7 +19,6 @@ from src.ui.feedback import set_success_flash, show_action_error
 from src.ui.forms import class_meeting_form, new_period_form, new_subject_form, new_topic_form
 from src.ui.navigation import WEEK
 
-
 WIZARD_STEPS = ("period", "subject", "class", "topic", "session")
 OPTIONAL_STEPS = {"class", "topic"}
 STEP_COPY = {
@@ -138,9 +137,13 @@ def _setup_dialog(
 
     saved = False
     if step_key == "period":
-        saved = new_period_form(services, user, key="setup_period", submit_label="Salvar e continuar")
+        saved = new_period_form(
+            services, user, key="setup_period", submit_label="Salvar e continuar"
+        )
     elif step_key == "subject":
-        new_id = new_subject_form(services, user, key="setup_subject_form", submit_label="Salvar e continuar")
+        new_id = new_subject_form(
+            services, user, key="setup_subject_form", submit_label="Salvar e continuar"
+        )
         if new_id is not None:
             state["subject_id"] = new_id
             saved = True

@@ -9,8 +9,8 @@ import streamlit as st
 
 from src.services.container import ApplicationServices
 from src.ui.dialog_state import PERIODS_DIALOG, active_dialog, close_dialog, open_dialog
-from src.ui.forms import new_period_form
 from src.ui.feedback import set_success_flash, show_action_error
+from src.ui.forms import new_period_form
 
 
 def open_periods_dialog() -> None:
@@ -88,11 +88,7 @@ def _periods_dialog(services: ApplicationServices, user: dict) -> None:
         if new_period_form(services, user, key="new_academic_period"):
             _finish("Período acadêmico adicionado.")
 
-    archivable = [
-        period
-        for period in active_periods
-        if period["_id"] != current_period_id
-    ]
+    archivable = [period for period in active_periods if period["_id"] != current_period_id]
     archived = [period for period in periods if period.get("status") != "ACTIVE"]
     if not archivable and not archived:
         return
@@ -122,9 +118,7 @@ def _periods_dialog(services: ApplicationServices, user: dict) -> None:
                     else:
                         st.session_state.pop(archive_key, None)
                         _finish("Período arquivado.")
-                if cancel_column.button(
-                    "Cancelar", key=f"cancel_{period['_id']}", width="stretch"
-                ):
+                if cancel_column.button("Cancelar", key=f"cancel_{period['_id']}", width="stretch"):
                     st.session_state.pop(archive_key, None)
                     st.rerun(scope="fragment")
         for period in archived:
@@ -143,8 +137,7 @@ def render_period_bar(services: ApplicationServices, user: dict) -> dict | None:
         info_column, action_column = st.columns([3, 1], vertical_alignment="center")
         if current_period:
             info_column.markdown(
-                f"**Período: {escape(current_period['name'])}**  \n"
-                f"{_date_range(current_period)}"
+                f"**Período: {escape(current_period['name'])}**  \n{_date_range(current_period)}"
             )
             action_column.button(
                 "Trocar ou gerenciar",

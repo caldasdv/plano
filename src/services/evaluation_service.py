@@ -14,18 +14,31 @@ class EvaluationService:
         self.subject_repository = subject_repository
         self.academic_period_repository = academic_period_repository
 
-    def list_for_period(self, user_id: Any, academic_period_id: Any, subjects: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    def list_for_period(
+        self, user_id: Any, academic_period_id: Any, subjects: list[dict[str, Any]]
+    ) -> list[dict[str, Any]]:
         return self.repository.list_by_period(user_id, academic_period_id, subjects)
 
     def create(
-        self, *, user_id: Any, academic_period_id: Any, subject_id: Any,
-        title: str, evaluation_type: str, evaluation_date: date,
-        score: float, max_score: float,
+        self,
+        *,
+        user_id: Any,
+        academic_period_id: Any,
+        subject_id: Any,
+        title: str,
+        evaluation_type: str,
+        evaluation_date: date,
+        score: float,
+        max_score: float,
     ) -> Any:
-        cleaned_title = validate_evaluation(title, evaluation_type, evaluation_date, score, max_score)
+        cleaned_title = validate_evaluation(
+            title, evaluation_type, evaluation_date, score, max_score
+        )
         if not self.academic_period_repository.is_active_owned_by(user_id, academic_period_id):
             raise ValueError("Escolha um período acadêmico ativo.")
-        if not self.subject_repository.belongs_to_user_period(user_id, subject_id, academic_period_id):
+        if not self.subject_repository.belongs_to_user_period(
+            user_id, subject_id, academic_period_id
+        ):
             raise ValueError("Selecione uma disciplina válida do período atual.")
         return self.repository.create(
             {

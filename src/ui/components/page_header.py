@@ -11,7 +11,8 @@ def render_page_header(eyebrow: str, title: str, description: str) -> None:
     """Apresenta contexto, título e objetivo da tela na mesma ordem."""
     # Adicionado style="font-size: 1rem;" para igualar ao tamanho da descrição
     st.markdown(
-        f'<div class="plan-eyebrow" style="font-size: 1.5rem;">{escape(eyebrow.capitalize())}</div>',
+        '<div class="plan-eyebrow" style="font-size: 1.5rem;">'
+        f"{escape(eyebrow.capitalize())}</div>",
         unsafe_allow_html=True,
     )
     st.markdown(

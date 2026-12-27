@@ -8,19 +8,19 @@ from src.database.connection import get_database
 from src.repositories.mongodb.repositories import (
     MongoAcademicPeriodRepository,
     MongoClassMeetingRepository,
+    MongoEvaluationRepository,
     MongoStudySessionRepository,
     MongoSubjectRepository,
     MongoTopicRepository,
     MongoUserRepository,
-    MongoEvaluationRepository,
 )
 from src.services.academic_period_service import AcademicPeriodService
 from src.services.class_meeting_service import ClassMeetingService
+from src.services.evaluation_service import EvaluationService
 from src.services.session_service import SessionService
 from src.services.subject_service import SubjectService
-from src.services.user_service import UserService
 from src.services.topic_service import TopicService
-from src.services.evaluation_service import EvaluationService
+from src.services.user_service import UserService
 
 
 @dataclass(frozen=True)
@@ -43,9 +43,7 @@ def get_application_services() -> ApplicationServices:
     user_repository = MongoUserRepository(database)
     return ApplicationServices(
         users=UserService(user_repository),
-        academic_periods=AcademicPeriodService(
-            academic_period_repository, user_repository
-        ),
+        academic_periods=AcademicPeriodService(academic_period_repository, user_repository),
         subjects=SubjectService(subject_repository, academic_period_repository),
         class_meetings=ClassMeetingService(
             MongoClassMeetingRepository(database),

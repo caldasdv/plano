@@ -37,9 +37,7 @@ class AcademicPeriodService:
             for period in self.repository.list_by_user(user_id)
         )
         if legacy_duplicate or self.repository.exists_by_normalized_name(user_id, normalized_name):
-            raise DuplicateAcademicPeriodError(
-                "Você já possui um período acadêmico com esse nome."
-            )
+            raise DuplicateAcademicPeriodError("Você já possui um período acadêmico com esse nome.")
         period_id = self.repository.create(
             user_id, cleaned_name, normalized_name, start_date, end_date
         )

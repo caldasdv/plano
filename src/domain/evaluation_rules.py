@@ -4,11 +4,12 @@ from __future__ import annotations
 
 from datetime import date
 
-
 EVALUATION_TYPES = ("Prova", "Trabalho", "Exercício")
 
 
-def validate_evaluation(title: str, evaluation_type: str, evaluation_date: date, score: float, max_score: float) -> str:
+def validate_evaluation(
+    title: str, evaluation_type: str, evaluation_date: date, score: float, max_score: float
+) -> str:
     cleaned_title = " ".join(title.split())
     if not cleaned_title:
         raise ValueError("Informe o nome da avaliação.")

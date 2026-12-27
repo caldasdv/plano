@@ -12,7 +12,6 @@ from collections.abc import Callable
 
 import streamlit as st
 
-
 _CSS = """
 .plan-coach-spot { position: fixed; z-index: 2147483000; border-radius: 12px; pointer-events: none;
   box-shadow: 0 0 0 4px #f5b301, 0 0 0 9999px rgba(6, 20, 40, .55); transition: all .2s ease; }
@@ -180,7 +179,5 @@ def render_coach_marks(
     *, run: int, steps: list[dict[str, str]], on_done: Callable[[], None], key: str
 ) -> None:
     """Mostra os balões. Uma nova ``run`` reinicia o passeio do primeiro passo."""
-    renderer = st.components.v2.component(
-        "plan_coach_marks", html="<span hidden></span>", js=_JS
-    )
+    renderer = st.components.v2.component("plan_coach_marks", html="<span hidden></span>", js=_JS)
     renderer(key=key, data={"run": run, "steps": steps, "css": _CSS}, on_done_change=on_done)

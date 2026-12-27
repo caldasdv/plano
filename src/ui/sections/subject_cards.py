@@ -6,8 +6,8 @@ acontece em pop-ups, um de cada vez.
 
 from __future__ import annotations
 
-from html import escape
 import re
+from html import escape
 from typing import Any
 
 import streamlit as st
@@ -25,7 +25,6 @@ from src.ui.forms import (
     class_meeting_form,
     new_topic_form,
 )
-
 
 _NOTICE_KEY = "plan_subject_notice"
 _EDITING_MEETING_KEY = "plan_editing_meeting_id"

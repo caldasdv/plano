@@ -5,7 +5,7 @@ from __future__ import annotations
 import streamlit as st
 from streamlit.errors import StreamlitSecretNotFoundError
 
-from src.config.runtime import is_local_mode
+from src.config.runtime import is_local_auth_enabled, is_local_mode
 
 
 def _auth_is_configured() -> bool:
@@ -27,12 +27,13 @@ def _auth_is_configured() -> bool:
 def require_login() -> None:
     """Interrompe a execução até que o usuário conclua o login."""
     local_mode = is_local_mode()
-    if local_mode and st.session_state.get("plan_local_authenticated", False):
+    local_auth = is_local_auth_enabled()
+    if local_auth and st.session_state.get("plan_local_authenticated", False):
         return
-    if not local_mode and st.user.get("is_logged_in", False):
+    if not local_auth and st.user.get("is_logged_in", False):
         return
 
-    auth_configured = local_mode or _auth_is_configured()
+    auth_configured = local_auth or _auth_is_configured()
     left, right = st.columns([1.05, 0.95], gap="large", vertical_alignment="center")
     with left:
         st.markdown(
@@ -68,30 +69,44 @@ def require_login() -> None:
             """,
             unsafe_allow_html=True,
         )
-    if local_mode:
+    if local_auth:
         with left:
             st.markdown(
                 '<div class="plan-login-action-label">Conheça seu plano de estudos</div>',
                 unsafe_allow_html=True,
             )
-            st.caption("Escolha entrar com dados de exemplo ou começar com um plano vazio. Nenhuma conta é necessária.")
-            if st.button(
-                "Entrar na demonstração",
-                type="primary",
-                width="stretch",
-                key="local_demo_login",
-            ):
-                st.session_state["plan_local_profile"] = "demo"
-                st.session_state["plan_local_authenticated"] = True
-                st.rerun()
-            if st.button(
-                "Começar com plano vazio",
-                width="stretch",
-                key="local_empty_login",
-            ):
-                st.session_state["plan_local_profile"] = "empty"
-                st.session_state["plan_local_authenticated"] = True
-                st.rerun()
+            if local_mode:
+                st.caption(
+                    "Escolha entrar com dados de exemplo ou começar com um plano vazio. Nenhuma conta é necessária."
+                )
+                if st.button(
+                    "Entrar na demonstração",
+                    type="primary",
+                    width="stretch",
+                    key="local_demo_login",
+                ):
+                    st.session_state["plan_local_profile"] = "demo"
+                    st.session_state["plan_local_authenticated"] = True
+                    st.rerun()
+                if st.button(
+                    "Começar com plano vazio",
+                    width="stretch",
+                    key="local_empty_login",
+                ):
+                    st.session_state["plan_local_profile"] = "empty"
+                    st.session_state["plan_local_authenticated"] = True
+                    st.rerun()
+            else:
+                st.caption("Ambiente local conectado ao MongoDB sem Google OIDC.")
+                if st.button(
+                    "Entrar na conta local",
+                    type="primary",
+                    width="stretch",
+                    key="local_demo_login",
+                ):
+                    st.session_state["plan_local_profile"] = "demo"
+                    st.session_state["plan_local_authenticated"] = True
+                    st.rerun()
         st.stop()
     if not auth_configured:
         st.warning("O login ainda não está configurado neste ambiente.")
@@ -101,14 +116,17 @@ def require_login() -> None:
         )
         st.stop()
     with left:
-        st.markdown('<div class="plan-login-action-label">Entre para começar a organizar seu período</div>', unsafe_allow_html=True)
+        st.markdown(
+            '<div class="plan-login-action-label">Entre para começar a organizar seu período</div>',
+            unsafe_allow_html=True,
+        )
         st.button("Entrar com Google", type="primary", on_click=st.login, width="stretch")
     st.stop()
 
 
 def get_current_identity() -> dict[str, str]:
     """Converte os claims necessários do OIDC em uma estrutura estável."""
-    if is_local_mode():
+    if is_local_auth_enabled():
         if st.session_state.get("plan_local_profile") == "empty":
             return {
                 "provider": "local-demo",

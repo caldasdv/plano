@@ -21,7 +21,7 @@ def render_session_card(row: dict, *, key: str) -> str | None:
             subject_markup = (
                 f'<span class="subject-dot" style="background:{subject_color}" '
                 'aria-hidden="true"></span>'
-                f'{safe_subject_name}'
+                f"{safe_subject_name}"
             )
         else:
             subject_markup = escape(str(row["subject_name"]))
@@ -33,10 +33,10 @@ def render_session_card(row: dict, *, key: str) -> str | None:
         info_col.markdown(
             f'<div class="plan-session-content">'
             f'<div class="plan-session-meta">{escape(str(row["study_time"]))} · '
-            f'{escape(str(row["duration"]))} minutos</div>'
+            f"{escape(str(row['duration']))} minutos</div>"
             f'<div class="plan-session-subject">{subject_markup}</div>'
             f'<div class="plan-session-topic">{escape(str(row["topic"]))}</div>'
-            f'{goal_markup}</div>',
+            f"{goal_markup}</div>",
             unsafe_allow_html=True,
         )
         status = effective_status(row)

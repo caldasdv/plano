@@ -14,17 +14,11 @@ def ensure_indexes(database) -> None:
             "identity.subject": {"$exists": True},
         },
     )
-    existing_subject_indexes = {
-        index["name"]: index for index in database.subjects.list_indexes()
-    }
-    legacy_unique_subject_index = existing_subject_indexes.get(
-        "user_id_1_name_normalized_1"
-    )
+    existing_subject_indexes = {index["name"]: index for index in database.subjects.list_indexes()}
+    legacy_unique_subject_index = existing_subject_indexes.get("user_id_1_name_normalized_1")
     if legacy_unique_subject_index and legacy_unique_subject_index.get("unique"):
         database.subjects.drop_index("user_id_1_name_normalized_1")
-    database.subjects.create_index(
-        [("user_id", 1), ("academic_period_id", 1), ("name", 1)]
-    )
+    database.subjects.create_index([("user_id", 1), ("academic_period_id", 1), ("name", 1)])
     database.subjects.create_index(
         [("user_id", 1), ("academic_period_id", 1), ("name_normalized", 1)],
         unique=True,
@@ -38,9 +32,7 @@ def ensure_indexes(database) -> None:
         unique=True,
         partialFilterExpression={"name_normalized": {"$exists": True}},
     )
-    database.academic_periods.create_index(
-        [("user_id", 1), ("status", 1), ("start_date", -1)]
-    )
+    database.academic_periods.create_index([("user_id", 1), ("status", 1), ("start_date", -1)])
     database.class_meetings.create_index(
         [
             ("user_id", 1),
@@ -50,5 +42,15 @@ def ensure_indexes(database) -> None:
         ]
     )
     database.study_sessions.create_index([("user_id", 1), ("study_date", 1), ("study_time", 1)])
-    database.topics.create_index([("user_id", 1), ("academic_period_id", 1), ("subject_id", 1), ("parent_id", 1), ("title", 1)])
-    database.evaluations.create_index([("user_id", 1), ("academic_period_id", 1), ("evaluation_date", 1)])
+    database.topics.create_index(
+        [
+            ("user_id", 1),
+            ("academic_period_id", 1),
+            ("subject_id", 1),
+            ("parent_id", 1),
+            ("title", 1),
+        ]
+    )
+    database.evaluations.create_index(
+        [("user_id", 1), ("academic_period_id", 1), ("evaluation_date", 1)]
+    )

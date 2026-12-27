@@ -15,7 +15,6 @@ import streamlit as st
 from src.services.container import ApplicationServices
 from src.ui.feedback import show_action_error
 
-
 WEEKDAYS = [
     "Segunda-feira",
     "Terça-feira",
